@@ -37,6 +37,10 @@ public class Room {
 
 	// ROOM_JOIN: ID 중복, 정원(4명) 확인
 	public synchronized boolean join(ControlHandler h, String userId, String nickname) {
+		if (userId == null || userId.isBlank() || nickname == null || nickname.isBlank()) {
+			h.send(new ErrorMsg(MsgType.ROOM_JOIN_FAIL, userId, MsgType.E_INVALID_NAME, "ID와 닉네임을 입력해 주세요."));
+			return false;
+		}
 		if (players.containsKey(userId)) {
 			h.send(new ErrorMsg(MsgType.ROOM_JOIN_FAIL, userId, MsgType.E_DUPLICATE_ID, "이미 있는 ID"));
 			server.log("입장 거부(중복 ID): " + userId);

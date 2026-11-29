@@ -96,7 +96,12 @@ public class ServerFrame extends JFrame {
 
 	private void startServer() {
 		server = new GameServer(this);
-		server.start();
+		try {
+			server.start();
+		} catch (IOException e) {
+			JOptionPane.showMessageDialog(this, "서버 시작 실패 (포트가 이미 사용 중일 수 있음)\n" + e.getMessage());
+			return;
+		}
 		startButton.setEnabled(false);
 		stopButton.setEnabled(true);
 		statusLabel.setText("실행 중 (포트 " + GameServer.CONTROL_PORT + " / " + GameServer.GAME_PORT + ")");

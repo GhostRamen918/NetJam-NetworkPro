@@ -31,15 +31,11 @@ public class GameServer {
 	}
 
 	// 서버 시작
-	public void start() {
-		try {
-			controlServer = new ServerSocket(CONTROL_PORT);
-			gameServer = new ServerSocket(GAME_PORT);
-		} catch (IOException e) {
-			//e.printStackTrace();
-			System.out.println("controlServer, gameServer 소켓 생성 에러 > " + e.getMessage());
-		}
-		
+	// 포트가 이미 쓰이고 있으면 IOException을 던져서 서버 화면이 실패 알림을 띄우게 한다
+	public void start() throws IOException {
+		controlServer = new ServerSocket(CONTROL_PORT);
+		gameServer = new ServerSocket(GAME_PORT);
+
 		running = true;
 		log("서버 시작 (제어 " + CONTROL_PORT + ", 인게임 " + GAME_PORT + ")");
 
