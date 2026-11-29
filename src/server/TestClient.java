@@ -55,7 +55,7 @@ public class TestClient {
 			}
 		}).start();
 
-		send(new RoomJoinMsg(MsgType.ROOM_JOIN, userId, userId)); // 입장 요청
+		send(new RoomJoinMsg(MsgType.ROOM_JOIN, userId, userId.concat(host),1)); // 입장 요청
 
 		while (sc.hasNextLine()) {
 			String[] cmd = sc.nextLine().trim().split(" ", 2);

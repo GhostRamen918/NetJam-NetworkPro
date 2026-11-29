@@ -14,6 +14,7 @@ public class GameHandler implements Runnable {
 	private Socket socket;
 	private BufferedReader in;
 	private BufferedWriter out;
+	private Room room;
 	private String userId;
 
 	public GameHandler(GameServer server, Socket socket) {
@@ -30,7 +31,8 @@ public class GameHandler implements Runnable {
 
 			// 첫 줄은 CONN|유저ID
 			String[] first = in.readLine().split("\\|");
-			if (first[0].equals("CONN") && server.connectGame(first[1], this)) {
+			room = server.findRoomByUser(first[1]);   
+			if (first[0].equals("CONN") && room != null && room.connectGame(first[1], this)) {
 				userId = first[1];
 				sendLine("CONN_OK");
 			} else {
@@ -44,7 +46,7 @@ public class GameHandler implements Runnable {
 				String[] p = line.split("\\|");
 				// NOTE_JUDGE|유저ID|악기|판정|점수
 				if (p[0].equals("NOTE_JUDGE") && p.length == 5) {
-					server.noteJudge(userId, p[2], p[3], Integer.parseInt(p[4]));
+					room.noteJudge(userId, p[2], p[3], Integer.parseInt(p[4]));
 				} else {
 					sendLine("ERR|BAD_FORMAT");
 				}

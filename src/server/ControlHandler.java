@@ -18,6 +18,7 @@ public class ControlHandler implements Runnable {
 	private Socket socket;
 	private ObjectOutputStream out;
 	private ObjectInputStream in;
+	private Room room; 
 	private String userId; // 입장하면 설정됨
 
 	public ControlHandler(GameServer server, Socket socket) {
@@ -41,7 +42,7 @@ public class ControlHandler implements Runnable {
 		} catch (IOException | ClassNotFoundException e) {
 			// 연결 끊김
 		} finally {
-			if (userId != null) server.leave(userId);
+			if (room != null) room.leave(userId);
 			close();
 		}
 	}
@@ -50,24 +51,27 @@ public class ControlHandler implements Runnable {
 		switch (msg.getType()) {
 		case MsgType.ROOM_JOIN: {
 			RoomJoinMsg m = (RoomJoinMsg) msg;
-			if (server.join(this, m.getUserId(), m.getNickname())) {
+			Room r = server.findRoom(m.getRoomId());
+			if (r != null && r.join(this, m.getUserId(), m.getNickname())) {
 				userId = m.getUserId();
+				room = r; 
 			}
 			break;
 		}
 
 		case MsgType.ROOM_EXIT:
-			server.leave(userId);
+			if(room != null)
+				room.leave(userId);
+			room = null;
 			userId = null;
 			close(); // 명세서대로 퇴장하면 소켓 종료
 			break;
 
 		case MsgType.SELECT_INST:
-			server.selectInst(userId, ((SelectInstMsg) msg).getInst());
+			if (room != null) room.selectInst(userId, ((SelectInstMsg) msg).getInst());
 			break;
-
 		case MsgType.READY_TOGGLE:
-			server.setReady(userId, ((ReadyMsg) msg).isReady());
+			if (room != null) room.setReady(userId, ((ReadyMsg) msg).isReady());
 			break;
 
 		default:

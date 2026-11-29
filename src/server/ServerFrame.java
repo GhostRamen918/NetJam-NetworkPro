@@ -73,7 +73,7 @@ public class ServerFrame extends JFrame {
 		statusLabel.setBounds(260, 15, 300, 28);
 		contentPane.add(statusLabel);
 
-		countLabel = new JLabel("접속자 0 / " + GameServer.MAX_PLAYERS);
+		countLabel = new JLabel("접속자 0 / " + Room.MAX_PLAYERS);
 		countLabel.setBounds(15, 55, 300, 20);
 		contentPane.add(countLabel);
 
@@ -96,12 +96,7 @@ public class ServerFrame extends JFrame {
 
 	private void startServer() {
 		server = new GameServer(this);
-		try {
-			server.start();
-		} catch (IOException e) {
-			JOptionPane.showMessageDialog(this, "서버 시작 실패 (포트가 이미 사용 중일 수 있음)\n" + e.getMessage());
-			return;
-		}
+		server.start();
 		startButton.setEnabled(false);
 		stopButton.setEnabled(true);
 		statusLabel.setText("실행 중 (포트 " + GameServer.CONTROL_PORT + " / " + GameServer.GAME_PORT + ")");
@@ -128,7 +123,7 @@ public class ServerFrame extends JFrame {
 			for (Object[] row : rows) {
 				tableModel.addRow(row);
 			}
-			countLabel.setText("접속자 " + rows.size() + " / " + GameServer.MAX_PLAYERS);
+			countLabel.setText("접속자 " + rows.size() + " / " + Room.MAX_PLAYERS);
 		});
 	}
 }

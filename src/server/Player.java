@@ -6,9 +6,10 @@ public class Player {
 	String nickname;
 	String inst; // 아직 안 골랐으면 null
 	boolean ready;
+	Room room;
 
 	ControlHandler control;
-	GameHandler game; // CONN 하기 전에는 null
+	GameHandler game; // 게임 시작 하기 전에는 null
 
 	Player(String userId, String nickname, ControlHandler control) {
 		this.userId = userId;
