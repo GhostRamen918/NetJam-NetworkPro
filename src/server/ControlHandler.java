@@ -5,9 +5,11 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.Socket;
 
+import protocol.ErrorMsg;
 import protocol.Msg;
 import protocol.MsgType;
 import protocol.ReadyMsg;
+import protocol.RoomCreateMsg;
 import protocol.RoomJoinMsg;
 import protocol.SelectInstMsg;
 
@@ -48,9 +50,21 @@ public class ControlHandler implements Runnable {
 
 	private void handle(Msg msg) {
 		switch (msg.getType()) {
+		case MsgType.ROOM_LIST_REQ:
+			send(server.roomList());
+			break;
+
+		case MsgType.ROOM_CREATE: {
+			RoomCreateMsg m = (RoomCreateMsg) msg;
+			if (canEnter(m) && server.create(this, m)) {
+				userId = m.getUserId();
+			}
+			break;
+		}
+
 		case MsgType.ROOM_JOIN: {
 			RoomJoinMsg m = (RoomJoinMsg) msg;
-			if (server.join(this, m.getUserId(), m.getNickname())) {
+			if (canEnter(m) && server.join(this, m)) {
 				userId = m.getUserId();
 			}
 			break;
@@ -73,6 +87,12 @@ public class ControlHandler implements Runnable {
 		default:
 			server.log("아직 처리 안 하는 메시지: " + msg.getType());
 		}
+	}
+
+	private boolean canEnter(Msg msg) {
+		if (userId == null) return true;
+		send(new ErrorMsg(MsgType.ROOM_JOIN_FAIL, msg.getUserId(), MsgType.E_ALREADY_IN_ROOM, "이미 방에 들어와 있어요."));
+		return false;
 	}
 
 	// 여러 스레드에서 보낼 수 있어서 synchronized

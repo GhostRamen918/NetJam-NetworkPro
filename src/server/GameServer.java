@@ -12,6 +12,10 @@ import protocol.ErrorMsg;
 import protocol.Msg;
 import protocol.MsgType;
 import protocol.PlayerInfo;
+import protocol.RoomCreateMsg;
+import protocol.RoomInfo;
+import protocol.RoomJoinMsg;
+import protocol.RoomListMsg;
 import protocol.RoomStateMsg;
 
 // 게임 서버 (방 1개, 최대 4명)
@@ -21,6 +25,8 @@ public class GameServer {
 	public static final int CONTROL_PORT = 6000;
 	public static final int GAME_PORT = 6001;
 	public static final int MAX_PLAYERS = 4;
+	private static final int ROOM_ID = 1;
+	private static final String DEFAULT_ROOM_TITLE = "NetJam";
 
 	private ServerFrame frame; 
 	private ServerSocket controlServer;
@@ -29,6 +35,7 @@ public class GameServer {
 
 	private Map<String, Player> players = new LinkedHashMap<>(); // 유저 ID → 유저 (들어온 순서대로)
 	private String hostId; 
+	private String roomTitle = DEFAULT_ROOM_TITLE;
 	private String songId = "0";
 	private String difficulty = "EASY";
 
@@ -91,8 +98,43 @@ public class GameServer {
 
 	// ===== 대기실 =====
 
+	public synchronized RoomListMsg roomList() {
+		List<RoomInfo> rooms = new ArrayList<>();
+		if (!players.isEmpty()) {
+			rooms.add(new RoomInfo(ROOM_ID, roomTitle, players.get(hostId).nickname, players.size(), MAX_PLAYERS));
+		}
+		return new RoomListMsg(rooms);
+	}
+
+	public synchronized boolean create(ControlHandler handler, RoomCreateMsg msg) {
+		String title = msg.getTitle() == null ? "" : msg.getTitle().trim();
+		if (title.isEmpty() || title.length() > 24) {
+			handler.send(new ErrorMsg(MsgType.ROOM_JOIN_FAIL, msg.getUserId(), MsgType.E_INVALID_NAME, "방 이름을 1~24자로 입력해 주세요."));
+			return false;
+		}
+		if (!players.isEmpty()) {
+			handler.send(new ErrorMsg(MsgType.ROOM_JOIN_FAIL, msg.getUserId(), MsgType.E_FULL, "이미 열린 방이 있어요. 방 목록에서 입장해 주세요."));
+			return false;
+		}
+		return join(handler, msg.getUserId(), msg.getNickname(), title);
+	}
+
+	public synchronized boolean join(ControlHandler handler, RoomJoinMsg msg) {
+		int roomId = msg.getRoomId();
+		// 방 번호를 보내지 않는 기존 TestClient는 기본 방에 바로 입장한다.
+		if (roomId != 0 && (roomId != ROOM_ID || players.isEmpty())) {
+			handler.send(new ErrorMsg(MsgType.ROOM_JOIN_FAIL, msg.getUserId(), MsgType.E_NO_SUCH_ROOM, "방을 찾을 수 없어요. 방 목록을 새로고침해 주세요."));
+			return false;
+		}
+		return join(handler, msg.getUserId(), msg.getNickname(), DEFAULT_ROOM_TITLE);
+	}
+
 	// ROOM_JOIN: ID 중복, 정원(4명) 확인
-	public synchronized boolean join(ControlHandler h, String userId, String nickname) {
+	private boolean join(ControlHandler h, String userId, String nickname, String title) {
+		if (userId == null || userId.isBlank() || nickname == null || nickname.isBlank()) {
+			h.send(new ErrorMsg(MsgType.ROOM_JOIN_FAIL, userId, MsgType.E_INVALID_NAME, "ID와 닉네임을 입력해 주세요."));
+			return false;
+		}
 		if (players.containsKey(userId)) {
 			h.send(new ErrorMsg(MsgType.ROOM_JOIN_FAIL, userId, MsgType.E_DUPLICATE_ID, "이미 있는 ID"));
 			log("입장 거부(중복 ID): " + userId);
@@ -105,7 +147,10 @@ public class GameServer {
 		}
 
 		players.put(userId, new Player(userId, nickname, h));
-		if (hostId == null) hostId = userId; // 처음 들어온 사람이 방장
+		if (hostId == null) {
+			hostId = userId;
+			roomTitle = title;
+		}
 		log("입장: " + userId + " (" + nickname + ")");
 
 		h.send(new Msg(MsgType.ROOM_JOIN_OK, userId));
@@ -172,7 +217,7 @@ public class GameServer {
 		for (Player p : players.values()) {
 			list.add(new PlayerInfo(p.userId, p.nickname, p.inst, p.ready));
 		}
-		return new RoomStateMsg(1, "NetJam", hostId, songId, difficulty, list); // 방이 1개라 번호는 1로 고정
+		return new RoomStateMsg(ROOM_ID, roomTitle, hostId, songId, difficulty, list);
 	}
 
 	// ===== 인게임 =====
