@@ -73,7 +73,7 @@ public class ServerFrame extends JFrame {
 		statusLabel.setBounds(260, 15, 300, 28);
 		contentPane.add(statusLabel);
 
-		countLabel = new JLabel("접속자 0 / " + Room.MAX_PLAYERS);
+		countLabel = new JLabel("접속자 0 / " + GameServer.MAX_PLAYERS);
 		countLabel.setBounds(15, 55, 300, 20);
 		contentPane.add(countLabel);
 
@@ -123,7 +123,7 @@ public class ServerFrame extends JFrame {
 			for (Object[] row : rows) {
 				tableModel.addRow(row);
 			}
-			countLabel.setText("접속자 " + rows.size() + " / " + Room.MAX_PLAYERS);
+			countLabel.setText("접속자 " + rows.size() + " / " + GameServer.MAX_PLAYERS);
 		});
 	}
 }

@@ -8,14 +8,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import protocol.ErrorMsg;
-import protocol.Msg;
-import protocol.MsgType;
-import protocol.PlayerInfo;
-import protocol.RoomCreateMsg;
 import protocol.RoomInfo;
-import protocol.RoomJoinMsg;
-import protocol.RoomStateMsg;
+import protocol.RoomListMsg;
 
 // 게임 서버 (방 1개, 최대 4명)
 // 제어 소켓(6000), 인게임 소켓(6001) 두 개를 열고 접속한 클라이언트마다 스레드를 만든다.
@@ -23,8 +17,7 @@ public class GameServer {
 
 	public static final int CONTROL_PORT = 6000;
 	public static final int GAME_PORT = 6001;
-	private static final int ROOM_ID = 1;
-	private static final String DEFAULT_ROOM_TITLE = "NetJam";
+	public static final int MAX_PLAYERS = 4;
 
 	private ServerFrame frame; 
 	private ServerSocket controlServer; // 6000
@@ -32,13 +25,6 @@ public class GameServer {
 	private boolean running = false;
 
 	private Map<Integer, Room> rooms = new HashMap<>(); 
-	private String hostId; 
-	private String roomTitle = DEFAULT_ROOM_TITLE;
-	private String songId = "0";
-	private String difficulty = "EASY";
-
-	private int combo = 0;
-	private int teamScore = 0;
 
 	public GameServer(ServerFrame frame) {
 		this.frame = frame;
@@ -104,8 +90,8 @@ public class GameServer {
 	private int nextRoomId = 1;
 	
 	// ====== 방 관리 =======
-	public synchronized Room createRoom() {
-		Room newRoom = new Room(this, nextRoomId);
+	public synchronized Room createRoom(String title) {
+		Room newRoom = new Room(this, nextRoomId, title);
 		rooms.put(nextRoomId, newRoom);
 		log("방 생성: " + nextRoomId);
 		nextRoomId++;
@@ -128,6 +114,13 @@ public class GameServer {
 			}
 		}
 		return null; 
+	}
+	public synchronized RoomListMsg roomList() {
+		List<RoomInfo> list = new ArrayList<>();
+		for (Room r : rooms.values()) {
+			list.add(r.toRoomInfo());
+		}
+		return new RoomListMsg(list);
 	}
 
 	// ===== 화면 / 로그 =====

@@ -9,14 +9,14 @@ import protocol.ErrorMsg;
 import protocol.Msg;
 import protocol.MsgType;
 import protocol.PlayerInfo;
+import protocol.RoomInfo;
 import protocol.RoomStateMsg;
 
 // 방 하나 (최대 4명)
 public class Room {
 
-	public static final int MAX_PLAYERS = 4;
-
 	private int roomId;
+	private String title;
 	private String hostId;
 	private String songId = "0"; // 일단 하나의 노래로 진행
 	private String difficulty = "EASY";
@@ -27,9 +27,10 @@ public class Room {
 
 	private GameServer server;
 
-	public Room(GameServer server, int roomId) {
+	public Room(GameServer server, int roomId, String title) {
 		this.server = server;
 		this.roomId = roomId;
+		this.title = title;
 	}
 
 	// ===== 대기실 =====
@@ -41,7 +42,7 @@ public class Room {
 			server.log("입장 거부(중복 ID): " + userId);
 			return false;
 		}
-		if (players.size() >= MAX_PLAYERS) {
+		if (players.size() >= GameServer.MAX_PLAYERS) {
 			h.send(new ErrorMsg(MsgType.ROOM_JOIN_FAIL, userId, MsgType.E_FULL, "방이 꽉 참"));
 			server.log("입장 거부(정원 초과): " + userId);
 			return false;
@@ -120,7 +121,7 @@ public class Room {
 		for (Player p : players.values()) {
 			list.add(new PlayerInfo(p.userId, p.nickname, p.inst, p.ready));
 		}
-		return new RoomStateMsg(1, "NetJam", hostId, songId, difficulty, list); // 방이 1개라 번호는 1로 고정
+		return new RoomStateMsg(roomId, title, hostId, songId, difficulty, list); // 방이 1개라 번호는 1로 고정
 	}
 
 	////// 인게임
@@ -161,9 +162,9 @@ public class Room {
 			p.control.close();
 			if (p.game != null)
 				p.game.close();
-			players.clear();
-			hostId = null;
 		}
+		players.clear();
+		hostId = null;
 	}
 
 	public synchronized boolean isEmpty() {
@@ -173,6 +174,14 @@ public class Room {
 	public synchronized int size() {
 		return players.size();
 	}
+	
+	public int getRoomId() { return roomId; }
+	
+	// 방 목록에 들어갈 요약 정보
+	public synchronized RoomInfo toRoomInfo() {
+		String hostNick = (hostId == null) ? "-" : players.get(hostId).nickname;
+		return new RoomInfo(roomId, title, hostNick, players.size(), GameServer.MAX_PLAYERS);
+	}
 
 	// 서버 화면 표에 넣을 줄 만들기 (방장, ID, 닉네임, 악기, 준비)
 	public synchronized void addRows(List<Object[]> rows) {
@@ -181,14 +190,8 @@ public class Room {
 					p.inst == null ? "-" : p.inst, p.ready ? "O" : "" });
 		}
 	}
-
 	public synchronized boolean hasPlayer(String userId) {
 		return players.containsKey(userId);
 	}
-
-//
-//	public void setPlayers(Map<String, Player> players) {
-//		this.players = players;
-//	}
 
 }
