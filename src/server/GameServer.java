@@ -12,6 +12,9 @@ import protocol.ErrorMsg;
 import protocol.Msg;
 import protocol.MsgType;
 import protocol.PlayerInfo;
+import protocol.RoomCreateMsg;
+import protocol.RoomInfo;
+import protocol.RoomJoinMsg;
 import protocol.RoomStateMsg;
 
 // 게임 서버 (방 1개, 최대 4명)
@@ -20,6 +23,8 @@ public class GameServer {
 
 	public static final int CONTROL_PORT = 6000;
 	public static final int GAME_PORT = 6001;
+	private static final int ROOM_ID = 1;
+	private static final String DEFAULT_ROOM_TITLE = "NetJam";
 
 	private ServerFrame frame; 
 	private ServerSocket controlServer; // 6000
@@ -27,6 +32,13 @@ public class GameServer {
 	private boolean running = false;
 
 	private Map<Integer, Room> rooms = new HashMap<>(); 
+	private String hostId; 
+	private String roomTitle = DEFAULT_ROOM_TITLE;
+	private String songId = "0";
+	private String difficulty = "EASY";
+
+	private int combo = 0;
+	private int teamScore = 0;
 
 	public GameServer(ServerFrame frame) {
 		this.frame = frame;
@@ -117,8 +129,6 @@ public class GameServer {
 		}
 		return null; 
 	}
-
-
 
 	// ===== 화면 / 로그 =====
 	public void log(String text) {

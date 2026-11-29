@@ -1,72 +1,76 @@
 package netJam;
 
 import java.awt.*;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 
-import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
-import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingUtilities;
 
-import server.Player;
+import protocol.ErrorMsg;
+import protocol.Msg;
+import protocol.MsgType;
+import protocol.PlayerInfo;
+import protocol.RoomCreateMsg;
+import protocol.RoomInfo;
+import protocol.RoomJoinMsg;
+import protocol.RoomListMsg;
+import protocol.RoomStateMsg;
+import server.GameServer;
 
 final class MultiplayerPanel extends JPanel {
-	private Room[] previewRooms = {
-		new Room("012", "예시용", 2, 6)
-	};
-
-	private static final class Room {
-		private final String number;
-		private final String name;
-		private final int occupants;
-		private final int capacity;
-		private Player host;
-
-		Room(String number, String name, int occupants, int capacity) {
-			this.number = number;
-			this.name = name;
-			this.occupants = occupants;
-			this.capacity = capacity;
-		}
-
-		@Override
-		public String toString() {
-			return "방 " + number + "  " + name + "  " + occupants + " / " + capacity + "명";
-		}
-	}
-
+	private static final int REQUEST_TIMEOUT_MS = 5000;
 	private final CardLayout cards = new CardLayout();
+	private final JTextField serverAddressTextField = new JTextField("localhost", 25);
 	private final JTextField roomNameTextField = new JTextField(25);
 	private final JTextField playerNameTextField = new JTextField(25);
 	private final JTextField playerIdTextField = new JTextField(25);
-	private final JSpinner capacitySpinner = new JSpinner(new SpinnerNumberModel(6, 2, 6, 1));
 	private final JLabel errorLabel = new JLabel(" ");
-	private final JPanel lobbyPanel = new JPanel(new BorderLayout(0, 16));
+	private final JPanel lobbyPanel;
+	private final JLabel roomNumberLabel = new JLabel();
+	private final JLabel roomTitleLabel = new JLabel();
+	private final JLabel participantCountLabel = new JLabel();
+	private final JLabel readyCountLabel = new JLabel();
+	private final JLabel[] participantNameLabels = new JLabel[GameServer.MAX_PLAYERS];
+	private final JLabel[] participantStatusLabels = new JLabel[GameServer.MAX_PLAYERS];
+	private final JList<RoomInfo> roomList = new JList<>();
+	private String serverAddress = "";
+	private Socket connection;
 
 	MultiplayerPanel(Runnable leaveMultiplayer) {
 		setLayout(cards);
 		add(createRoomPanel(leaveMultiplayer), "create");
+		lobbyPanel = createLobbyPanel();
 		add(lobbyPanel, "lobby");
 	}
 
 	void showCreateRoom() {
-		capacitySpinner.setValue(6);
+		closeConnection();
+		roomList.setListData(new RoomInfo[0]);
+		serverAddress = "";
 		errorLabel.setText(" ");
-		lobbyPanel.removeAll();
 		cards.show(this, "create");
 	}
 
 	private JPanel createRoomPanel(Runnable leaveMultiplayer) {
 		JPanel pagePanel = new JPanel(new BorderLayout(0, 16));
 		JButton backButton = new JButton("메인 메뉴");
-		backButton.addActionListener(e -> leaveMultiplayer.run());
+		backButton.addActionListener(e -> {
+			closeConnection();
+			leaveMultiplayer.run();
+		});
 		pagePanel.add(headerPanel("멀티플레이", backButton), BorderLayout.NORTH);
 
 		JPanel centerPanel = new JPanel();
@@ -75,15 +79,13 @@ final class MultiplayerPanel extends JPanel {
 		roomSelectionPanel.add(openRooms());
 		JPanel formPanel = new JPanel();
 		formPanel.setLayout(new BorderLayout(0, 18));
-		formPanel.add(new JLabel("방 만들기"), BorderLayout.NORTH);
+		formPanel.add(new JLabel("접속 정보"), BorderLayout.NORTH);
 
-		JPanel roomMakePanel = new JPanel(new GridLayout(2, 1, 0, 14));
-		// 인원수는 스피너의 화살표로 선택한다.
-		((JSpinner.DefaultEditor) capacitySpinner.getEditor()).getTextField().setEditable(false);
+		JPanel roomMakePanel = new JPanel(new GridLayout(2, 2, 0, 14));
+		roomMakePanel.add(formFieldPanel("서버 주소", serverAddressTextField));
 		roomMakePanel.add(formFieldPanel("닉네임", playerNameTextField));
 		roomMakePanel.add(formFieldPanel("ID", playerIdTextField));
 		roomMakePanel.add(formFieldPanel("방 이름", roomNameTextField));
-		roomMakePanel.add(formFieldPanel("최대 인원", capacitySpinner));
 		formPanel.add(roomMakePanel, BorderLayout.CENTER);
 
 		JButton createRoomButton = new JButton("방 만들기");
@@ -94,7 +96,9 @@ final class MultiplayerPanel extends JPanel {
 				roomNameTextField.requestFocusInWindow();
 				return;
 			}
-			showLobby(new Room(".", name, 0, (Integer) capacitySpinner.getValue()));
+			if (hasPlayerInfo()) {
+				sendRequest(new RoomCreateMsg(playerIdTextField.getText().trim(), playerNameTextField.getText().trim(), name));
+			}
 		});
 		roomNameTextField.addActionListener(e -> createRoomButton.doClick());
 		JPanel actionPanel = new JPanel(new BorderLayout(12, 0));
@@ -114,8 +118,16 @@ final class MultiplayerPanel extends JPanel {
 		roomListPanel.setLayout(new BorderLayout(0, 18));
 		roomListPanel.add(new JLabel("열린 방"), BorderLayout.NORTH);
 
-		JList<Room> roomList = new JList<>(previewRooms);
 		roomList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+		roomList.setCellRenderer(new DefaultListCellRenderer() {
+			@Override
+			public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+					boolean isSelected, boolean cellHasFocus) {
+				RoomInfo room = (RoomInfo) value;
+				String label = room.getTitle() + "  " + room.getPlayerCount() + " / " + room.getMaxPlayers() + "명";
+				return super.getListCellRendererComponent(list, label, index, isSelected, cellHasFocus);
+			}
+		});
 		JScrollPane roomScrollPane = new JScrollPane(roomList);
 		roomListPanel.add(roomScrollPane, BorderLayout.CENTER);
 
@@ -123,24 +135,124 @@ final class MultiplayerPanel extends JPanel {
 		joinButton.setEnabled(false);
 		roomList.addListSelectionListener(e -> joinButton.setEnabled(!roomList.isSelectionEmpty()));
 		joinButton.addActionListener(e -> {
-			Room selectedRoom = roomList.getSelectedValue();
-			if (selectedRoom != null) {
-				showLobby(selectedRoom);
+			RoomInfo selectedRoom = roomList.getSelectedValue();
+			if (!serverAddress.equals(serverAddressTextField.getText().trim())) {
+				errorLabel.setText("현재 서버 주소에서 방 목록을 새로고침해 주세요.");
+				return;
+			}
+			if (selectedRoom != null && hasPlayerInfo()) {
+				sendRequest(new RoomJoinMsg(MsgType.ROOM_JOIN, playerIdTextField.getText().trim(),
+						playerNameTextField.getText().trim(), selectedRoom.getRoomId()));
 			}
 		});
+		JButton refreshButton = new JButton("새로고침");
+		refreshButton.addActionListener(e -> sendRequest(new Msg(MsgType.ROOM_LIST_REQ, null)));
 		JPanel roomPanel = new JPanel(new BorderLayout(12, 0));
+		roomPanel.add(refreshButton, BorderLayout.WEST);
 		roomPanel.add(joinButton, BorderLayout.EAST);
 		roomListPanel.add(roomPanel, BorderLayout.SOUTH);
 		return roomListPanel;
 	}
 
-	private void showLobby(Room selectedRoom) {
-		int capacity = selectedRoom.capacity;
-		int occupied = selectedRoom.occupants;
-		int participantsCount = occupied + 1;
-		lobbyPanel.removeAll();
+	private boolean hasPlayerInfo() {
+		if (playerIdTextField.getText().isBlank() || playerNameTextField.getText().isBlank()) {
+			errorLabel.setText("ID와 닉네임을 입력해 주세요.");
+			return false;
+		}
+		return true;
+	}
+
+	private void sendRequest(Msg request) {
+		if (connection != null) return;
+		String address = serverAddressTextField.getText().trim();
+		if (address.isEmpty()) {
+			errorLabel.setText("서버 주소를 입력해 주세요.");
+			return;
+		}
+
+		Socket socket = new Socket();
+		connection = socket;
+		errorLabel.setText("서버 응답을 기다리는 중...");
+		Thread receiver = new Thread(new Runnable() {
+			@Override
+			public void run() {
+				receiveResponses(socket, address, request);
+			}
+		});
+		receiver.setDaemon(true);
+		receiver.start();
+	}
+
+	private void receiveResponses(Socket socket, String address, Msg request) {
+		try (socket) {
+			socket.connect(new InetSocketAddress(address, GameServer.CONTROL_PORT), REQUEST_TIMEOUT_MS);
+			socket.setSoTimeout(REQUEST_TIMEOUT_MS);
+			ObjectOutputStream output = new ObjectOutputStream(socket.getOutputStream());
+			output.flush();
+			ObjectInputStream input = new ObjectInputStream(socket.getInputStream());
+			output.writeObject(request);
+			output.flush();
+
+			Msg response = (Msg) input.readObject();
+			if (response instanceof ErrorMsg) {
+				reportFailure(socket, ((ErrorMsg) response).getReason());
+				return;
+			}
+			if (MsgType.ROOM_LIST_REQ.equals(request.getType()) && response instanceof RoomListMsg) {
+				RoomInfo[] rooms = ((RoomListMsg) response).getRooms().toArray(new RoomInfo[0]);
+				SwingUtilities.invokeLater(() -> {
+					if (connection != socket) return;
+					closeConnection();
+					serverAddress = address;
+					roomList.setListData(rooms);
+					errorLabel.setText(rooms.length == 0 ? "열린 방이 없어요." : " ");
+				});
+				return;
+			}
+			if (MsgType.ROOM_LIST_REQ.equals(request.getType()) || response == null
+					|| !MsgType.ROOM_JOIN_OK.equals(((Msg) response).getType())) {
+				reportFailure(socket, "서버의 방 응답을 확인할 수 없어요.");
+				return;
+			}
+
+			while (!socket.isClosed()) {
+				Msg message = (Msg) input.readObject();
+				if (message instanceof RoomStateMsg) {
+					socket.setSoTimeout(0);
+					SwingUtilities.invokeLater(() -> {
+						if (connection == socket) showLobby((RoomStateMsg) message, request.getUserId());
+					});
+				}
+			}
+		} catch (IOException | ClassNotFoundException e) {
+			reportFailure(socket, "서버에 연결할 수 없거나 연결이 끊겼어요.");
+		}
+	}
+
+	private void reportFailure(Socket socket, String reason) {
+		SwingUtilities.invokeLater(() -> {
+			if (connection != socket) return;
+			if (lobbyPanel.isVisible()) showCreateRoom();
+			else closeConnection();
+			errorLabel.setText(reason);
+		});
+	}
+
+	private void closeConnection() {
+		Socket socket = connection;
+		connection = null;
+		if (socket == null) return;
+		try {
+			socket.close();
+		} catch (IOException ignored) {
+		}
+	}
+
+	private JPanel createLobbyPanel() {
+		int capacity = GameServer.MAX_PLAYERS;
+		JPanel panel = new JPanel(new BorderLayout(0, 16));
 		JButton leaveButton = new JButton("나가기");
-		leaveButton.addActionListener(e -> cards.show(this, "create"));
+		leaveButton.addActionListener(e -> showCreateRoom());
 		JButton settingsButton = new JButton("방 설정");
 		settingsButton.setEnabled(false);
 
@@ -151,38 +263,31 @@ final class MultiplayerPanel extends JPanel {
 		topPanel.add(headerPanel("멀티플레이 / 대기실", roomActionPanel), BorderLayout.NORTH);
 		JPanel roomPanel = new JPanel();
 		roomPanel.setLayout(new BorderLayout(18, 0));
-		roomPanel.add(new JLabel("방 번호  " + selectedRoom.number), BorderLayout.WEST);
-		roomPanel.add(new JLabel(selectedRoom.name), BorderLayout.CENTER);
-		roomPanel.add(new JLabel("미리보기"), BorderLayout.EAST);
+		roomPanel.add(roomNumberLabel, BorderLayout.WEST);
+		roomPanel.add(roomTitleLabel, BorderLayout.CENTER);
 		topPanel.add(roomPanel, BorderLayout.CENTER);
-		lobbyPanel.add(topPanel, BorderLayout.NORTH);
+		panel.add(topPanel, BorderLayout.NORTH);
 
 		JPanel participantPanel = new JPanel();
 		participantPanel.setLayout(new BorderLayout(0, 12));
 		JPanel summaryPanel = new JPanel(new BorderLayout());
-		summaryPanel.add(new JLabel("참가자  " + participantsCount + " / " + capacity), BorderLayout.WEST);
-		summaryPanel.add(new JLabel("0명 준비 완료"), BorderLayout.EAST);
+		summaryPanel.add(participantCountLabel, BorderLayout.WEST);
 		participantPanel.add(summaryPanel, BorderLayout.NORTH);
 
 		JPanel slotPanel = new JPanel(new GridLayout((capacity + 1) / 2, 2, 12, 10));
-		if (occupied > 0) {
-			slotPanel.add(participantSlot("방장", "준비 전"));
-		}
-		for (int i = 1; i < occupied; i++) {
-			slotPanel.add(participantSlot("참가자 " + (i + 1), "준비 전"));
-		}
-		slotPanel.add(participantSlot(occupied == 0 ? "나" : "나", "준비 전"));
-		for (int i = participantsCount; i < capacity; i++) {
-			slotPanel.add(participantSlot("참가자 기다리는 중", ""));
+		for (int i = 0; i < capacity; i++) {
+			participantNameLabels[i] = new JLabel();
+			participantStatusLabels[i] = new JLabel();
+			slotPanel.add(participantSlot(participantNameLabels[i], participantStatusLabels[i]));
 		}
 		JPanel slotAreaPanel = new JPanel(new BorderLayout());
 		slotAreaPanel.add(slotPanel, BorderLayout.NORTH);
 		participantPanel.add(slotAreaPanel, BorderLayout.CENTER);
-		lobbyPanel.add(participantPanel, BorderLayout.CENTER);
+		panel.add(participantPanel, BorderLayout.CENTER);
 
 		JPanel footerPanel = new JPanel();
 		footerPanel.setLayout(new BorderLayout(12, 0));
-		footerPanel.add(new JLabel("준비 완료  0 / " + participantsCount), BorderLayout.WEST);
+		footerPanel.add(readyCountLabel, BorderLayout.WEST);
 		JPanel controlPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
 		JButton readyButton = new JButton("준비하기");
 		readyButton.setEnabled(false);
@@ -191,17 +296,39 @@ final class MultiplayerPanel extends JPanel {
 		controlPanel.add(readyButton);
 		controlPanel.add(startButton);
 		footerPanel.add(controlPanel, BorderLayout.EAST);
-		lobbyPanel.add(footerPanel, BorderLayout.SOUTH);
-		cards.show(this, "lobby");
-		lobbyPanel.revalidate();
-		lobbyPanel.repaint();
+		panel.add(footerPanel, BorderLayout.SOUTH);
+		return panel;
 	}
 
-	private static JPanel participantSlot(String name, String status) {
+	private void showLobby(RoomStateMsg room, String userId) {
+		int capacity = GameServer.MAX_PLAYERS;
+		int participantsCount = room.getPlayers().size();
+		int readyCount = 0;
+		roomNumberLabel.setText("방 번호  " + room.getRoomId());
+		roomTitleLabel.setText(room.getTitle());
+		participantCountLabel.setText("참가자  " + participantsCount + " / " + capacity);
+		for (int i = 0; i < participantsCount; i++) {
+			PlayerInfo player = room.getPlayers().get(i);
+			String nickname = player.getNickname();
+			if (player.getUserId().equals(room.getHostId())) nickname += " (방장)";
+			if (player.getUserId().equals(userId)) nickname += " (나)";
+			if (player.isReady()) readyCount++;
+			participantNameLabels[i].setText(nickname);
+			participantStatusLabels[i].setText(player.isReady() ? "준비 완료" : "준비 전");
+		}
+		for (int i = participantsCount; i < capacity; i++) {
+			participantNameLabels[i].setText("참가자 기다리는 중");
+			participantStatusLabels[i].setText("");
+		}
+		readyCountLabel.setText("준비 완료  " + readyCount + " / " + participantsCount);
+		if (!lobbyPanel.isVisible()) cards.show(this, "lobby");
+	}
+
+	private static JPanel participantSlot(JLabel nameLabel, JLabel statusLabel) {
 		JPanel slotPanel = new JPanel();
 		slotPanel.setLayout(new BorderLayout(10, 0));
-		slotPanel.add(new JLabel(name), BorderLayout.CENTER);
-		slotPanel.add(new JLabel(status), BorderLayout.EAST);
+		slotPanel.add(nameLabel, BorderLayout.CENTER);
+		slotPanel.add(statusLabel, BorderLayout.EAST);
 		slotPanel.setBackground(Color.WHITE);
 		return slotPanel;
 	}
