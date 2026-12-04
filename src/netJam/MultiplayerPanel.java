@@ -19,6 +19,7 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 
+import netJam.NoteCharts.Instrument;
 import protocol.*;
 import server.GameServer;
 
@@ -35,15 +36,22 @@ final class MultiplayerPanel extends JPanel {
 	private final JLabel roomTitleLabel = new JLabel();
 	private final JLabel participantCountLabel = new JLabel();
 	private final JLabel readyCountLabel = new JLabel();
+	private final JLabel lobbyErrorLabel = new JLabel(" ");
 	private final JButton readyButton = new JButton("준비하기");
+	private final InstSelectPanel instrumentSelectPanel = new InstSelectPanel(() -> queueInstrumentSelection());
 	private final JButton startButton = new JButton("게임 시작");
 	private final JLabel[] participantNameLabels = new JLabel[GameServer.MAX_PLAYERS];
 	private final JLabel[] participantStatusLabels = new JLabel[GameServer.MAX_PLAYERS];
 	private final JList<RoomInfo> roomList = new JList<>();
 	private String serverAddress = "";
 	private Socket connection;
+	private ObjectOutputStream lobbyOutput;
+	private PlayerInfo localPlayer;
+	private Msg pendingLobbyRequest;
+	private String selectedInstrument;
 
 	MultiplayerPanel(Runnable leaveMultiplayer) {
+		instrumentSelectPanel.setSelectedInstrument(null);
 		setLayout(cards);
 		add(createRoomPanel(leaveMultiplayer), "create");
 		lobbyPanel = createLobbyPanel();
@@ -214,13 +222,82 @@ final class MultiplayerPanel extends JPanel {
 				if (message instanceof RoomStateMsg) {
 					socket.setSoTimeout(0);
 					SwingUtilities.invokeLater(() -> {
-						if (connection == socket) showLobby((RoomStateMsg) message, request.getUserId());
+						if (connection != socket) return;
+						lobbyOutput = output;
+						showLobby((RoomStateMsg) message, request.getUserId());
+					});
+				} else if (message instanceof ErrorMsg) {
+					SwingUtilities.invokeLater(() -> {
+						if (connection == socket) showLobbyError((ErrorMsg) message);
 					});
 				}
 			}
 		} catch (IOException | ClassNotFoundException e) {
 			reportFailure(socket, "서버에 연결할 수 없거나 연결이 끊겼어요.");
 		}
+	}
+
+	private void queueInstrumentSelection() {
+		if (localPlayer == null) return;
+		selectedInstrument = instrumentSelectPanel.getSelectedInstrument().name();
+		lobbyErrorLabel.setText(" ");
+		sendSelectedInstrument();
+	}
+
+	private void sendSelectedInstrument() {
+		if (selectedInstrument == null || pendingLobbyRequest != null || localPlayer == null) return;
+
+		String inst = selectedInstrument;
+		selectedInstrument = null;
+		if (inst.equals(localPlayer.getInst())) {
+			updateLobbyButtons();
+			return;
+		}
+		sendLobbyRequest(new SelectInstMsg(localPlayer.getUserId(), inst));
+	}
+
+	private void showLobbyError(ErrorMsg error) {
+		if (pendingLobbyRequest instanceof SelectInstMsg && selectedInstrument == null) {
+			restoreConfirmedInstrument();
+		}
+		pendingLobbyRequest = null;
+		lobbyErrorLabel.setText(error.getReason());
+		sendSelectedInstrument();
+		updateLobbyButtons();
+	}
+
+	private void restoreConfirmedInstrument() {
+		String inst = localPlayer == null ? null : localPlayer.getInst();
+		for (Instrument instrument : Instrument.values()) {
+			if (instrument.name().equals(inst)) {
+				instrumentSelectPanel.setSelectedInstrument(instrument);
+				return;
+			}
+		}
+		instrumentSelectPanel.setSelectedInstrument(null);
+	}
+
+	private void sendLobbyRequest(Msg request) {
+		Socket socket = connection;
+		ObjectOutputStream output = lobbyOutput;
+		if (output == null || pendingLobbyRequest != null) return;
+
+		pendingLobbyRequest = request;
+		lobbyErrorLabel.setText(" ");
+		updateLobbyButtons();
+		Thread sender = new Thread(() -> {
+			try {
+				synchronized (output) {
+					output.reset();
+					output.writeObject(request);
+					output.flush();
+				}
+			} catch (IOException e) {
+				reportFailure(socket, "서버에 요청을 보내지 못했어요.");
+			}
+		});
+		sender.setDaemon(true);
+		sender.start();
 	}
 
 	private void reportFailure(Socket socket, String reason) {
@@ -235,6 +312,13 @@ final class MultiplayerPanel extends JPanel {
 	private void closeConnection() {
 		Socket socket = connection;
 		connection = null;
+		lobbyOutput = null;
+		localPlayer = null;
+		pendingLobbyRequest = null;
+		selectedInstrument = null;
+		instrumentSelectPanel.setSelectedInstrument(null);
+		lobbyErrorLabel.setText(" ");
+		updateLobbyButtons();
 		if (socket == null) return;
 		try {
 			socket.close();
@@ -279,17 +363,17 @@ final class MultiplayerPanel extends JPanel {
 		participantPanel.add(slotAreaPanel, BorderLayout.CENTER);
 		panel.add(participantPanel, BorderLayout.CENTER);
 
-		InstSelectPanel instrumentSelectPanel = new InstSelectPanel(() -> {});
-		JButton confirmInstrumentButton = new JButton("선택 확정");
-		confirmInstrumentButton.setEnabled(false);
+		readyButton.addActionListener(e ->
+				sendLobbyRequest(new ReadyMsg(localPlayer.getUserId(), !localPlayer.isReady())));
+		updateLobbyButtons();
 		JPanel instSelectionPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
 		instSelectionPanel.add(new JLabel("악기 선택"));
 		instSelectionPanel.add(instrumentSelectPanel);
-		instSelectionPanel.add(confirmInstrumentButton);
 
 		JPanel footerPanel = new JPanel(new BorderLayout(12, 12));
 		footerPanel.add(instSelectionPanel, BorderLayout.NORTH);
 		footerPanel.add(readyCountLabel, BorderLayout.WEST);
+		footerPanel.add(lobbyErrorLabel, BorderLayout.CENTER);
 		JPanel controlPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
 		startButton.setEnabled(false);
 		controlPanel.add(readyButton);
@@ -306,21 +390,56 @@ final class MultiplayerPanel extends JPanel {
 		roomNumberLabel.setText("방 번호  " + room.getRoomId());
 		roomTitleLabel.setText(room.getTitle());
 		participantCountLabel.setText("참가자  " + participantsCount + " / " + capacity);
+		localPlayer = null;
 		for (int i = 0; i < participantsCount; i++) {
 			PlayerInfo player = room.getPlayers().get(i);
 			String nickname = player.getNickname();
 			if (player.getUserId().equals(room.getHostId())) nickname += " (방장)";
-			if (player.getUserId().equals(userId)) nickname += " (나)";
+			if (player.getUserId().equals(userId)) {
+				nickname += " (나)";
+				localPlayer = player;
+			}
 			if (player.isReady()) readyCount++;
 			participantNameLabels[i].setText(nickname);
-			participantStatusLabels[i].setText(player.isReady() ? "준비 완료" : "준비 전");
+			String readyStatus = player.isReady() ? "준비 완료" : "준비 전";
+			participantStatusLabels[i].setText(instrumentName(player.getInst()) + " · " + readyStatus);
 		}
 		for (int i = participantsCount; i < capacity; i++) {
 			participantNameLabels[i].setText("참가자 기다리는 중");
 			participantStatusLabels[i].setText("");
 		}
 		readyCountLabel.setText("준비 완료  " + readyCount + " / " + participantsCount);
+		if (localPlayer != null && lobbyRequestApplied()) pendingLobbyRequest = null;
+		sendSelectedInstrument();
+		updateLobbyButtons();
 		if (!lobbyPanel.isVisible()) cards.show(this, "lobby");
+	}
+
+	private boolean lobbyRequestApplied() {
+		if (pendingLobbyRequest instanceof SelectInstMsg) {
+			return ((SelectInstMsg) pendingLobbyRequest).getInst().equals(localPlayer.getInst());
+		}
+		if (pendingLobbyRequest instanceof ReadyMsg) {
+			return ((ReadyMsg) pendingLobbyRequest).isReady() == localPlayer.isReady();
+		}
+		return false;
+	}
+
+	private void updateLobbyButtons() {
+		boolean canSend = localPlayer != null && pendingLobbyRequest == null && selectedInstrument == null;
+		readyButton.setEnabled(canSend && localPlayer.getInst() != null);
+		readyButton.setText(localPlayer != null && localPlayer.isReady() ? "준비 취소" : "준비하기");
+	}
+
+	private static String instrumentName(String inst) {
+		if (inst == null) return "악기 미선택";
+		switch (inst) {
+			case "DRUM": return "드럼";
+			case "BASS": return "베이스";
+			case "GUITAR": return "기타";
+			case "KEYBOARD": return "키보드";
+			default: return inst;
+		}
 	}
 
 	private static JPanel participantSlot(JLabel nameLabel, JLabel statusLabel) {

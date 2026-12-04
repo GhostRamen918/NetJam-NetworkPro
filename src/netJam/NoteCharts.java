@@ -6,7 +6,7 @@ import java.util.List;
 public final class NoteCharts {
 
 	public enum Instrument {
-		DEFAULT(Direction.DOWN, 580, List.of(
+		DRUM(Direction.DOWN, 580, List.of(
 			new Lane("S", KeyEvent.VK_S, 228, 1, "drumSmall1.mp3"),
 			new Lane("D", KeyEvent.VK_D, 332, 1, "drumSmall1.mp3"),
 			new Lane("F", KeyEvent.VK_F, 436, 1, "drumSmall1.mp3"),
@@ -14,7 +14,6 @@ public final class NoteCharts {
 			new Lane("J", KeyEvent.VK_J, 744, 1, "drumSmall1.mp3"),
 			new Lane("K", KeyEvent.VK_K, 848, 1, "drumSmall1.mp3"),
 			new Lane("L", KeyEvent.VK_L, 952, 1, "drumSmall1.mp3"))),
-		DRUM,
 		BASS(Direction.DOWN, 580, List.of(
 			new Lane("D", KeyEvent.VK_D, 434, 1, null),
 			new Lane("F", KeyEvent.VK_F, 538, 1, null),
@@ -91,13 +90,13 @@ public final class NoteCharts {
 
 	// 같은 곡이라도 난이도와 악기 조합마다 별도의 악보를 등록할 수 있음
 	private static final Chart[] CHARTS = {
-		new Chart("Bensound - Energy.mp3", "Easy", Instrument.DEFAULT, singleNote()),
-		new Chart("Bensound - Energy.mp3", "Hard", Instrument.DEFAULT, singleNote()),
+		new Chart("Bensound - Energy.mp3", "Easy", Instrument.DRUM, singleNote()),
+		new Chart("Bensound - Energy.mp3", "Hard", Instrument.DRUM, singleNote()),
 		new Chart("Bensound - Energy.mp3", "Easy", Instrument.BASS, energyBassEasy()),
-		new Chart("Joakim Karud - Wild Flower.mp3", "Easy", Instrument.DEFAULT, singleNote()),
-		new Chart("Joakim Karud - Wild Flower.mp3", "Hard", Instrument.DEFAULT, singleNote()),
-		new Chart("Joakim Karud - Mighty Love.mp3", "Easy", Instrument.DEFAULT, mightyLoveEasy()),
-		new Chart("Joakim Karud - Mighty Love.mp3", "Hard", Instrument.DEFAULT, singleNote())
+		new Chart("Joakim Karud - Wild Flower.mp3", "Easy", Instrument.DRUM, singleNote()),
+		new Chart("Joakim Karud - Wild Flower.mp3", "Hard", Instrument.DRUM, singleNote()),
+		new Chart("Joakim Karud - Mighty Love.mp3", "Easy", Instrument.DRUM, mightyLoveEasy()),
+		new Chart("Joakim Karud - Mighty Love.mp3", "Hard", Instrument.DRUM, singleNote())
 	};
 
 	private NoteCharts() {}

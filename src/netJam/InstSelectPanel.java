@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.util.Arrays;
 
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -14,8 +15,8 @@ import javax.swing.JPanel;
 import netJam.NoteCharts.Instrument;
 
 final class InstSelectPanel extends JPanel {
-	private static final Instrument[] INSTRUMENTS = { Instrument.DEFAULT, Instrument.BASS };
-	private final JLabel instrumentLabel = new JLabel("드럼 7키", JLabel.CENTER);
+	private final Instrument[] instruments = {Instrument.DRUM, Instrument.BASS, Instrument.KEYBOARD, Instrument.GUITAR};
+	private final JLabel instrumentLabel = new JLabel("", JLabel.CENTER);
 	private int selectedIndex;
 
 	InstSelectPanel(Runnable onSelectionChanged) {
@@ -26,21 +27,41 @@ final class InstSelectPanel extends JPanel {
 		add(instrumentLabel, BorderLayout.CENTER);
 		add(arrowButton("left", () -> moveSelection(-1, onSelectionChanged)), BorderLayout.WEST);
 		add(arrowButton("right", () -> moveSelection(1, onSelectionChanged)), BorderLayout.EAST);
+		updateInstrumentLabel();
 	}
 
 	Instrument getSelectedInstrument() {
-		return INSTRUMENTS[selectedIndex];
+		return selectedIndex < 0 ? null : instruments[selectedIndex];
+	}
+
+	void setSelectedInstrument(Instrument instrument) {
+		selectedIndex = Arrays.asList(instruments).indexOf(instrument);
+		updateInstrumentLabel();
 	}
 
 	private void moveSelection(int step, Runnable onSelectionChanged) {
 		selectedIndex += step;
 		if (selectedIndex < 0) {
-			selectedIndex = INSTRUMENTS.length - 1;
-		} else if (selectedIndex >= INSTRUMENTS.length) {
+			selectedIndex = instruments.length - 1;
+		} else if (selectedIndex >= instruments.length) {
 			selectedIndex = 0;
 		}
-		instrumentLabel.setText(getSelectedInstrument() == Instrument.BASS ? "베이스 4키" : "드럼 7키");
+		updateInstrumentLabel();
 		onSelectionChanged.run();
+	}
+
+	private void updateInstrumentLabel() {
+		Instrument instrument = getSelectedInstrument();
+		if (instrument == null) {
+			instrumentLabel.setText("악기 미선택");
+			return;
+		}
+		switch (instrument) {
+			case DRUM: instrumentLabel.setText("드럼 7키"); break;
+			case GUITAR: instrumentLabel.setText("기타"); break;
+			case KEYBOARD: instrumentLabel.setText("키보드"); break;
+			case BASS: instrumentLabel.setText("베이스 4키"); break;
+		}
 	}
 
 	private static JButton arrowButton(String direction, Runnable onClick) {
