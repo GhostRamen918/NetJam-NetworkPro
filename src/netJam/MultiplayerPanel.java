@@ -19,15 +19,7 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 
-import protocol.ErrorMsg;
-import protocol.Msg;
-import protocol.MsgType;
-import protocol.PlayerInfo;
-import protocol.RoomCreateMsg;
-import protocol.RoomInfo;
-import protocol.RoomJoinMsg;
-import protocol.RoomListMsg;
-import protocol.RoomStateMsg;
+import protocol.*;
 import server.GameServer;
 
 final class MultiplayerPanel extends JPanel {
@@ -43,6 +35,8 @@ final class MultiplayerPanel extends JPanel {
 	private final JLabel roomTitleLabel = new JLabel();
 	private final JLabel participantCountLabel = new JLabel();
 	private final JLabel readyCountLabel = new JLabel();
+	private final JButton readyButton = new JButton("준비하기");
+	private final JButton startButton = new JButton("게임 시작");
 	private final JLabel[] participantNameLabels = new JLabel[GameServer.MAX_PLAYERS];
 	private final JLabel[] participantStatusLabels = new JLabel[GameServer.MAX_PLAYERS];
 	private final JList<RoomInfo> roomList = new JList<>();
@@ -285,13 +279,18 @@ final class MultiplayerPanel extends JPanel {
 		participantPanel.add(slotAreaPanel, BorderLayout.CENTER);
 		panel.add(participantPanel, BorderLayout.CENTER);
 
-		JPanel footerPanel = new JPanel();
-		footerPanel.setLayout(new BorderLayout(12, 0));
+		InstSelectPanel instrumentSelectPanel = new InstSelectPanel(() -> {});
+		JButton confirmInstrumentButton = new JButton("선택 확정");
+		confirmInstrumentButton.setEnabled(false);
+		JPanel instSelectionPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
+		instSelectionPanel.add(new JLabel("악기 선택"));
+		instSelectionPanel.add(instrumentSelectPanel);
+		instSelectionPanel.add(confirmInstrumentButton);
+
+		JPanel footerPanel = new JPanel(new BorderLayout(12, 12));
+		footerPanel.add(instSelectionPanel, BorderLayout.NORTH);
 		footerPanel.add(readyCountLabel, BorderLayout.WEST);
 		JPanel controlPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
-		JButton readyButton = new JButton("준비하기");
-		readyButton.setEnabled(false);
-		JButton startButton = new JButton("게임 시작");
 		startButton.setEnabled(false);
 		controlPanel.add(readyButton);
 		controlPanel.add(startButton);
