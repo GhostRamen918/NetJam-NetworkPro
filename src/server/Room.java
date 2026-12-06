@@ -5,6 +5,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Timer;
+import java.util.TimerTask;
 
 import protocol.ErrorMsg;
 import protocol.GameLoadMsg;
@@ -24,7 +26,8 @@ public class Room {
 	private String songId = "0"; // 일단 하나의 노래로 진행
 	private String difficulty = "EASY";
 	private Map<String, Player> players = new LinkedHashMap<>(); // 유저 ID → 유저 (들어온 순서대로)
-
+	private Timer loadTimer;
+	
 	private int combo = 0;
 	private int teamScore = 0;
 
@@ -85,11 +88,17 @@ public class Room {
 			hostId = null;
 			combo = 0;
 			teamScore = 0;
+			if (loadTimer != null) loadTimer.cancel();
 		} else if (userId.equals(hostId)) {
 			hostId = players.keySet().iterator().next(); // 다음 사람에게 방장 위임
 			server.log("방장 위임: " + hostId);
 		}
-		sendRoomState();
+		
+		if (state.equals("LOADING") && !players.isEmpty()) {
+			abortGame("로딩 중에 " + userId + "님이 나가서 게임이 취소됐어요.");
+		} else {
+			sendRoomState();
+		}
 	}
 
 	// SELECT_INST: 다른 사람이 고른 악기인지 확인
@@ -150,7 +159,7 @@ public class Room {
 		return true;
 	}
 	
-
+	// 게임 시작 버튼 
 	synchronized void startGame(String userId) {
 		if(!state.equals("WAITING")) {
 			server.log("시작 무시: 이미 게임이 시작된 방입니다. " + roomId);
@@ -160,6 +169,7 @@ public class Room {
 			server.log("시작 무시(방장 아님): " + userId + ", 방 " + roomId);
 			return;
 		}
+		
 		// 해당 플레이어들이 악기를 고르지 않았던가 준비를 안했을 경
 		for(Player p : players.values()) {
 			if(p.inst == null || !p.ready) { 
@@ -173,13 +183,67 @@ public class Room {
 		Map<String, String> instByUser = new HashMap<>();
 		for (Player p : players.values()) {
 			instByUser.put(p.userId, p.inst);
-		}
-		
-		for (Player p : players.values()) {
+			
+			// 해당 방에 있는 플레이어들의 로드가 되었는지의 값 초기화 
+			p.loaded = false;
+			instByUser.put(p.userId, p.inst);
+			
+			// 게임 로드하라는 메시지 보내기
 			p.control.send(new GameLoadMsg(songId, difficulty, instByUser));
 		}
 		server.log("게임 로드: 방 " + roomId);
 		
+		// 10초 안에 전원 LOAD_DONE이 안 오면 취소
+		loadTimer = new Timer(true);
+		loadTimer.schedule(new TimerTask() {
+			@Override
+			public void run() {
+				loadTimeout(); // 10초 뒤에 실행됨
+			}
+		}, 10000);
+		
+	}
+	// 로드 완료 받는 함수 
+	synchronized void loadDone(String userId) {
+		if (!players.containsKey(userId)) {
+			server.log("로드 무시(방에 없음): " + userId + ", 방 " + roomId);
+			return;
+		} 
+		if (!state.equals("LOADING")) {
+			server.log("로드 무시(로딩 중 아님): " + userId + ", 방 " + roomId);
+			return;
+		} 
+		
+		Player p = players.get(userId);
+		p.loaded = true;
+		
+		for (Player other : players.values()) {
+			if (!other.loaded) return;       
+			// 아직 안 끝난 사람 있음 → 더 기다림
+		}
+		
+		if (loadTimer != null) loadTimer.cancel();
+		
+		state = "PLAYING";
+		server.log("전원 로드 완료: 방 " + roomId);
+		
+	}
+	
+	// 방 로드 중에 오류 나면 사용하는 코드 
+	private void abortGame(String reason) {
+		if (loadTimer != null) loadTimer.cancel();
+		state = "WAITING";
+		
+		for (Player p : players.values()) {
+			p.ready = false;
+			p.loaded = false;
+		}
+		for (Player p : players.values()) {
+			p.control.send(new ErrorMsg(MsgType.GAME_ABORT, null, MsgType.E_LOAD_TIMEOUT, reason));
+		}
+		server.log("게임 취소: 방 " + roomId + " (" + reason + ")");
+
+		sendRoomState();
 	}
 	
 	// 인게임 소켓이 끊겼을 때: 그 사람의 game을 비운다
@@ -251,6 +315,11 @@ public class Room {
 	}
 	public synchronized boolean isWaiting() {
 		return state.equals("WAITING");
+	}
+	// 로딩 10초 제한이 지났을 때 (타이머 스레드에서 불림)
+	synchronized void loadTimeout() {
+		if (!state.equals("LOADING")) return; // 그 사이 전원 완료됐거나 이미 취소됐으면 아무것도 안 함
+		abortGame("로딩 시간이 초과돼서 게임이 취소됐어요.");
 	}
 
 }

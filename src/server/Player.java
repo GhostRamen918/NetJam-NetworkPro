@@ -6,6 +6,7 @@ public class Player {
 	String nickname;
 	String inst; // 아직 안 골랐으면 null
 	boolean ready;
+	boolean loaded;  // 로드 완료 (새로)
 	Room room;
 
 	ControlHandler control;

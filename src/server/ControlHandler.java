@@ -107,6 +107,9 @@ public class ControlHandler implements Runnable {
 		case MsgType.GAME_START_REQ:
 			if (room != null) room.startGame(userId);
 			break;
+		case MsgType.LOAD_DONE:
+			if (room != null) room.loadDone(userId);
+			break;
 
 		default:
 			server.log("아직 처리 안 하는 메시지: " + msg.getType());
