@@ -1,11 +1,13 @@
 package server;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import protocol.ErrorMsg;
+import protocol.GameLoadMsg;
 import protocol.Msg;
 import protocol.MsgType;
 import protocol.PlayerInfo;
@@ -37,7 +39,7 @@ public class Room {
 	// ===== 대기실 =====
 
 	// ROOM_JOIN: ID 중복, 정원(4명) 확인
-	public synchronized boolean join(ControlHandler h, String userId, String nickname) {
+	synchronized boolean join(ControlHandler h, String userId, String nickname) {
 		// 준비 상태가 아닌 게임중이거나 로드중인 게임일 때 에러 
 		if(!state.equals("WAITING")) {
 			h.send(new ErrorMsg(MsgType.ROOM_JOIN_FAIL, userId, MsgType.E_IN_GAME, "게임 중인 방이에요."));
@@ -71,7 +73,7 @@ public class Room {
 	}
 
 	// ROOM_EXIT 또는 연결 끊김
-	public synchronized void leave(String userId) {
+	synchronized void leave(String userId) {
 		Player p = players.remove(userId);
 		if (p == null)
 			return;
@@ -91,7 +93,7 @@ public class Room {
 	}
 
 	// SELECT_INST: 다른 사람이 고른 악기인지 확인
-	public synchronized void selectInst(String userId, String inst) {
+	synchronized void selectInst(String userId, String inst) {
 		Player p = players.get(userId);
 		if (p == null)
 			return;
@@ -108,7 +110,7 @@ public class Room {
 
 	// READY_TOGGLE: 악기를 골랐는지 확인
 	// 클라이언트는 악기를 고르기 전에는 준비 버튼을 비활성화하므로, 여기 걸리면 답 없이 무시한다
-	public synchronized void setReady(String userId, boolean ready) {
+	synchronized void setReady(String userId, boolean ready) {
 		Player p = players.get(userId);
 		if (p == null)
 			return;
@@ -136,7 +138,7 @@ public class Room {
 		}
 		return new RoomStateMsg(roomId, title, hostId, songId, difficulty, list); // 방이 1개라 번호는 1로 고정
 	}
-
+	
 	////// 인게임
 	// CONN|유저ID: 대기실에 있는 ID인지 확인
 	synchronized boolean connectGame(String userId, GameHandler g) {
@@ -146,6 +148,38 @@ public class Room {
 		p.game = g;
 		server.log("[인게임] 연결: " + userId);
 		return true;
+	}
+	
+
+	synchronized void startGame(String userId) {
+		if(!state.equals("WAITING")) {
+			server.log("시작 무시: 이미 게임이 시작된 방입니다. " + roomId);
+			return;
+		} 
+		if(!hostId.equals(userId)) {
+			server.log("시작 무시(방장 아님): " + userId + ", 방 " + roomId);
+			return;
+		}
+		// 해당 플레이어들이 악기를 고르지 않았던가 준비를 안했을 경
+		for(Player p : players.values()) {
+			if(p.inst == null || !p.ready) { 
+				server.log("시작 무시: 준비 안 된 사람 있음 " + p.userId);
+				return;
+			}
+		}
+		
+		state = "LOADING";
+		// 누가 무슨 악기인지 저장
+		Map<String, String> instByUser = new HashMap<>();
+		for (Player p : players.values()) {
+			instByUser.put(p.userId, p.inst);
+		}
+		
+		for (Player p : players.values()) {
+			p.control.send(new GameLoadMsg(songId, difficulty, instByUser));
+		}
+		server.log("게임 로드: 방 " + roomId);
+		
 	}
 	
 	// 인게임 소켓이 끊겼을 때: 그 사람의 game을 비운다
