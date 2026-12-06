@@ -8,6 +8,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import protocol.ErrorMsg;
+import protocol.MsgType;
 import protocol.RoomInfo;
 import protocol.RoomListMsg;
 
@@ -97,7 +99,33 @@ public class GameServer {
 	public synchronized Room findRoom(int roomId) {
 		return rooms.get(roomId);
 	}
-	
+
+	// 방 만들기 + 만든 사람 입장을 한 번에
+	// (따로 하면 만든 사람이 들어가기 전에 다른 사람이 빈 방에 먼저 들어올 수 있음)
+	public synchronized Room createAndJoinRoom(String title, ControlHandler h, String userId, String nickname) {
+		Room r = createRoom(title);
+		if (r.join(h, userId, nickname)) return r;
+		removeRoom(r.getRoomId()); // 입장 실패하면 빈 방 지우기
+		return null;
+	}
+
+	// 방 입장: 방 찾기 + 들어가기를 한 번에 (그 사이에 방이 지워지지 않게)
+	// 실패 이유(없는 방, 중복 ID, 정원 초과, 게임 중)는 여기나 Room.join()에서 보낸다
+	public synchronized Room joinRoom(int roomId, ControlHandler h, String userId, String nickname) {
+		Room r = rooms.get(roomId);
+		if (r == null) {
+			h.send(new ErrorMsg(MsgType.ROOM_JOIN_FAIL, userId, MsgType.E_NO_SUCH_ROOM, "방을 찾을 수 없어요. 방 목록을 새로고침해 주세요."));
+			return null;
+		}
+		return r.join(h, userId, nickname) ? r : null;
+	}
+
+	// 방 나가기: 나가기 + 비었으면 삭제를 한 번에 (그 사이에 누가 들어와도 방이 지워지지 않게)
+	public synchronized void leaveRoom(Room r, String userId) {
+		r.leave(userId);
+		if (r.isEmpty()) removeRoom(r.getRoomId());
+	}
+
 	public synchronized void removeRoom(int roomId) {
 		log("방 삭제: " + roomId);
 		rooms.remove(roomId);
@@ -111,10 +139,12 @@ public class GameServer {
 		}
 		return null; 
 	}
-	public synchronized RoomListMsg roomList() {
+	// 방 목록 요청(ROOM_LIST_REQ)에 대한 응답: 
+	// 지금 들어갈 수 있는(대기 중인) 방만 담는다
+	public synchronized RoomListMsg getJoinableRoomList() {
 		List<RoomInfo> list = new ArrayList<>();
 		for (Room r : rooms.values()) {
-			list.add(r.toRoomInfo());
+			if (r.isWaiting()) list.add(r.toRoomInfo());
 		}
 		return new RoomListMsg(list);
 	}

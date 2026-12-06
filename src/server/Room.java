@@ -18,6 +18,7 @@ public class Room {
 	private int roomId;
 	private String title;
 	private String hostId;
+	private String state = "WAITING";
 	private String songId = "0"; // 일단 하나의 노래로 진행
 	private String difficulty = "EASY";
 	private Map<String, Player> players = new LinkedHashMap<>(); // 유저 ID → 유저 (들어온 순서대로)
@@ -37,6 +38,13 @@ public class Room {
 
 	// ROOM_JOIN: ID 중복, 정원(4명) 확인
 	public synchronized boolean join(ControlHandler h, String userId, String nickname) {
+		// 준비 상태가 아닌 게임중이거나 로드중인 게임일 때 에러 
+		if(!state.equals("WAITING")) {
+			h.send(new ErrorMsg(MsgType.ROOM_JOIN_FAIL, userId, MsgType.E_IN_GAME, "게임 중인 방이에요."));
+			return false;
+		}
+		
+		
 		if (userId == null || userId.isBlank() || nickname == null || nickname.isBlank()) {
 			h.send(new ErrorMsg(MsgType.ROOM_JOIN_FAIL, userId, MsgType.E_INVALID_NAME, "ID와 닉네임을 입력해 주세요."));
 			return false;
@@ -99,12 +107,13 @@ public class Room {
 	}
 
 	// READY_TOGGLE: 악기를 골랐는지 확인
+	// 클라이언트는 악기를 고르기 전에는 준비 버튼을 비활성화하므로, 여기 걸리면 답 없이 무시한다
 	public synchronized void setReady(String userId, boolean ready) {
 		Player p = players.get(userId);
 		if (p == null)
 			return;
 		if (p.inst == null) {
-			p.control.send(new ErrorMsg(MsgType.READY_FAIL, userId, MsgType.E_NO_INST, "악기를 먼저 선택"));
+			server.log("준비 무시(악기 없음): " + userId);
 			return;
 		}
 		p.ready = ready;
@@ -129,7 +138,6 @@ public class Room {
 	}
 
 	////// 인게임
-
 	// CONN|유저ID: 대기실에 있는 ID인지 확인
 	synchronized boolean connectGame(String userId, GameHandler g) {
 		Player p = players.get(userId);
@@ -139,9 +147,19 @@ public class Room {
 		server.log("[인게임] 연결: " + userId);
 		return true;
 	}
+	
+	// 인게임 소켓이 끊겼을 때: 그 사람의 game을 비운다
+	// (같은 ID로 새로 연결한 소켓이 있으면 지우지 않도록 g가 같을 때만)
+	synchronized void disconnectGame(String userId, GameHandler g) {
+		Player p = players.get(userId);
+		if (p != null && p.game == g) {
+			p.game = null;
+			server.log("[인게임] 연결 끊김: " + userId);
+		}
+	}
 
 	// NOTE_JUDGE|유저ID|악기|판정|점수 → 전체에 SYNC_STATUS
-	public synchronized void noteJudge(String userId, String inst, String judge, int score) {
+	synchronized void noteJudge(String userId, String inst, String judge, int score) {
 		if (judge.equals("MISS"))
 			combo = 0;
 		else
@@ -161,7 +179,7 @@ public class Room {
 	}
 
 	// 헤당 방에 있는 플레이어들의 소켓 닫고 map 비우기
-	public void clearPlayers() {
+	void clearPlayers() {
 		for (Player p : players.values()) {
 			p.control.close();
 			if (p.game != null)
@@ -196,6 +214,9 @@ public class Room {
 	}
 	public synchronized boolean hasPlayer(String userId) {
 		return players.containsKey(userId);
+	}
+	public synchronized boolean isWaiting() {
+		return state.equals("WAITING");
 	}
 
 }

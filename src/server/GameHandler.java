@@ -54,6 +54,7 @@ public class GameHandler implements Runnable {
 		} catch (Exception e) {
 			// 연결 끊김 또는 형식 오류
 		} finally {
+			if (room != null && userId != null) room.disconnectGame(userId, this);
 			close();
 		}
 	}
