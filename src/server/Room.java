@@ -12,6 +12,7 @@ import protocol.ErrorMsg;
 import protocol.GameLoadMsg;
 import protocol.Msg;
 import protocol.MsgType;
+import protocol.PlaySyncMsg;
 import protocol.PlayerInfo;
 import protocol.RoomInfo;
 import protocol.RoomStateMsg;
@@ -215,6 +216,10 @@ public class Room {
 		} 
 		
 		Player p = players.get(userId);
+		if (p.game == null) { // 해당 플레이어의 인게임 소켓이 연결 안되었을때느 로드가 안됨.
+			server.log("로드 무시(인게임 연결 안 됨): " + userId + ", 방 " + roomId);
+			return;
+		}
 		p.loaded = true;
 		
 		for (Player other : players.values()) {
@@ -225,6 +230,9 @@ public class Room {
 		if (loadTimer != null) loadTimer.cancel();
 		
 		state = "PLAYING";
+		for (Player player : players.values()) {
+			player.control.send(new PlaySyncMsg(3000)); // 3초 후에 보내기 
+		}
 		server.log("전원 로드 완료: 방 " + roomId);
 		
 	}
