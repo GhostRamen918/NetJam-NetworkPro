@@ -22,10 +22,8 @@ public final class MsgType {
 	public static final String SELECT_INST = "SELECT_INST";
 	public static final String SELECT_INST_FAIL = "SELECT_INST_FAIL";
 	public static final String READY_TOGGLE = "READY_TOGGLE";
-	public static final String READY_FAIL = "READY_FAIL"; // 악기 없이 준비했을 때 (명세표에 추가 필요)
 
 	// ===== [제어] 게임 시작 ~ 결과=====
-	public static final String TIME_SYNC = "TIME_SYNC";
 	public static final String GAME_START_REQ = "GAME_START_REQ";
 	public static final String GAME_LOAD = "GAME_LOAD";
 	public static final String LOAD_DONE = "LOAD_DONE";
@@ -45,14 +43,12 @@ public final class MsgType {
 	// ===== ErrorMsg.errorCode =====
 	public static final String E_DUPLICATE_ID = "DUPLICATE_ID";
 	public static final String E_FULL = "FULL";
+	public static final String E_IN_GAME = "IN_GAME";
 	public static final String E_NO_SUCH_ROOM = "NO_SUCH_ROOM";
 	public static final String E_ALREADY_IN_ROOM = "ALREADY_IN_ROOM";
 	public static final String E_INVALID_NAME = "INVALID_NAME";
 	public static final String E_INST_TAKEN = "INST_TAKEN";
-	public static final String E_INVALID_INST = "INVALID_INST";
-	public static final String E_NO_INST = "NO_INST";
 	public static final String E_NOT_IN_ROOM = "NOT_IN_ROOM";
-	public static final String E_ALREADY_CONNECTED = "ALREADY_CONNECTED";
 	public static final String E_BAD_FORMAT = "BAD_FORMAT";
 	public static final String E_LOAD_TIMEOUT = "LOAD_TIMEOUT";
 }
