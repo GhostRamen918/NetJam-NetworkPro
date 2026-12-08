@@ -1,9 +1,11 @@
 package netJam;
 
 import java.awt.event.KeyEvent;
+import java.util.ArrayList;
 import java.util.List;
 
 public final class NoteCharts {
+	static final String MIGHTY_LOVE_MUSIC = "Joakim Karud - Mighty Love.mp3";
 
 	public enum Instrument {
 		DRUM(Direction.DOWN, 580, List.of(
@@ -99,6 +101,7 @@ public final class NoteCharts {
 	}
 
 	// 같은 곡이라도 난이도와 악기 조합마다 별도의 악보를 등록할 수 있음
+	private static final Beat[] MIGHTY_LOVE_DRUM_EASY = mightyLoveEasy();
 	private static final Chart[] CHARTS = {
 		new Chart("Bensound - Energy.mp3", "Easy", Instrument.DRUM, singleNote()),
 		new Chart("Bensound - Energy.mp3", "Hard", Instrument.DRUM, singleNote()),
@@ -107,8 +110,11 @@ public final class NoteCharts {
 		new Chart("Bensound - Energy.mp3", "Easy", Instrument.KEYBOARD, energyKeyboardEasy()),
 		new Chart("Joakim Karud - Wild Flower.mp3", "Easy", Instrument.DRUM, singleNote()),
 		new Chart("Joakim Karud - Wild Flower.mp3", "Hard", Instrument.DRUM, singleNote()),
-		new Chart("Joakim Karud - Mighty Love.mp3", "Easy", Instrument.DRUM, mightyLoveEasy()),
-		new Chart("Joakim Karud - Mighty Love.mp3", "Hard", Instrument.DRUM, singleNote())
+		new Chart(MIGHTY_LOVE_MUSIC, "Easy", Instrument.DRUM, MIGHTY_LOVE_DRUM_EASY),
+		new Chart(MIGHTY_LOVE_MUSIC, "Easy", Instrument.BASS, mightyLovePracticeChart(Instrument.BASS)),
+		new Chart(MIGHTY_LOVE_MUSIC, "Easy", Instrument.GUITAR, mightyLovePracticeChart(Instrument.GUITAR)),
+		new Chart(MIGHTY_LOVE_MUSIC, "Easy", Instrument.KEYBOARD, mightyLovePracticeChart(Instrument.KEYBOARD)),
+		new Chart(MIGHTY_LOVE_MUSIC, "Hard", Instrument.DRUM, singleNote())
 	};
 
 	private NoteCharts() {}
@@ -174,6 +180,19 @@ public final class NoteCharts {
 			beats[i] = new Beat(start + gap * i, notes[i]);
 		}
 		return beats;
+	}
+
+	private static Beat[] mightyLovePracticeChart(Instrument instrument) {
+		List<Beat> beats = new ArrayList<>();
+		int previousTime = -1;
+		for (Beat drumBeat : MIGHTY_LOVE_DRUM_EASY) {
+			int time = drumBeat.getTime();
+			if (time == previousTime) continue;
+			Lane lane = instrument.lanes.get(beats.size() % instrument.lanes.size());
+			beats.add(new Beat(time, lane.noteName));
+			previousTime = time;
+		}
+		return beats.toArray(new Beat[0]);
 	}
 
 	private static Beat[] mightyLoveEasy() {

@@ -26,6 +26,10 @@ public class Music extends Thread{
 			return 0;
 		return player.getPosition();
 	}
+
+	boolean isLoaded() {
+		return player != null;
+	}
 	
 	public void close() {
 		isLoop = false;

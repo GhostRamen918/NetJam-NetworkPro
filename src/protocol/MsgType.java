@@ -51,4 +51,6 @@ public final class MsgType {
 	public static final String E_NOT_IN_ROOM = "NOT_IN_ROOM";
 	public static final String E_BAD_FORMAT = "BAD_FORMAT";
 	public static final String E_LOAD_TIMEOUT = "LOAD_TIMEOUT";
+	public static final String E_NOT_HOST = "NOT_HOST";
+	public static final String E_NOT_READY = "NOT_READY";
 }

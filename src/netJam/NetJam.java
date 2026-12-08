@@ -20,6 +20,8 @@ import javax.swing.JPanel;
 import javax.swing.Timer;
 
 import netJam.NoteCharts.Instrument;
+import protocol.GameLoadMsg;
+import protocol.SongId;
 
 public class NetJam extends JFrame {
 
@@ -62,7 +64,13 @@ public class NetJam extends JFrame {
 	private final JButton singlePlayerButton = new JButton("싱글플레이");
 	private final JButton multiplayerButton = new JButton("멀티플레이");
 	private final InstSelectPanel instrumentPanel = new InstSelectPanel(() -> refreshInstrumentSelect());
-	private final MultiplayerPanel multiplayerPanel = new MultiplayerPanel(() -> enterMain());
+	private final MultiplayerPanel multiplayerPanel = new MultiplayerPanel(this);
+	private final Track mightyLoveTrack = new Track("Mighty Love Title Image.png",
+			"Mighty Love Start Image.png", "Mighty Love Game Image.png",
+			"Mighty Love Selected.mp3", NoteCharts.MIGHTY_LOVE_MUSIC, "Joakim Karud - Mighty Love");
+	private final Image mightyLoveGameImage = new ImageIcon(
+			Main.class.getResource("images/" + mightyLoveTrack.getGameImage())).getImage();
+	private boolean multiplayerGame;
 	
 	private int mouseX, mouseY;
 
@@ -112,9 +120,7 @@ public class NetJam extends JFrame {
 		trackList.add(new Track("Wild Flower Title Image.png", 
 				"Wild Flower Start Image.png", "Wild Flower Game Image.png", 
 				"Wild Flower Selected.mp3", "Joakim Karud - Wild Flower.mp3","Wild Flower - Joakim Karud"));
-		trackList.add(new Track("Mighty Love Title Image.png", 
-				"Mighty Love Start Image.png", "Mighty Love Game Image.png", 
-				"Mighty Love Selected.mp3", "Joakim Karud - Mighty Love.mp3","Joakim Karud - Mighty Love"));
+		trackList.add(mightyLoveTrack);
 
 		setUndecorated(true); // 윈도우창 메뉴바 안 보이게끔 
 		setTitle("Dynamic Beat");
@@ -523,10 +529,40 @@ public class NetJam extends JFrame {
 		selectedMusic = null;
 		setTrackButtonsVisible(false);
 		// 게임화면으로 넘어갔으니 배경 이미지 바꿔줌
-		background = new ImageIcon(Main.class.getResource("images/" + track.getGameImage())).getImage();
+		Image gameImage = new ImageIcon(Main.class.getResource("images/" + track.getGameImage())).getImage();
+		beginGame(new Game(track.getTitleName(), difficulty, track.getGameMusic(), instrument), gameImage);
+	}
+
+	Game prepareMultiplayerGame(GameLoadMsg load, String userId) {
+		if (!SongId.MIGHTY_LOVE.equals(load.getSongId())) {
+			throw new IllegalArgumentException("지원하지 않는 곡이에요.");
+		}
+		String inst = load.getInstByUser().get(userId);
+		if (inst == null) throw new IllegalArgumentException("서버에서 내 악기를 받지 못했어요.");
+		Instrument instrument = Instrument.valueOf(inst);
+		String difficulty = load.getDifficulty();
+		String musicFile = mightyLoveTrack.getGameMusic();
+		if (!NoteCharts.hasChart(musicFile, difficulty, instrument)) {
+			throw new IllegalArgumentException("이 악기와 난이도의 채보가 없어요.");
+		}
+		Game preparedGame = new Game(mightyLoveTrack.getTitleName(), difficulty, musicFile, instrument);
+		if (!preparedGame.isMusicLoaded()) {
+			throw new IllegalStateException("곡을 불러오지 못했어요.");
+		}
+		return preparedGame;
+	}
+
+	void startMultiplayerGame(Game preparedGame) {
+		multiplayerGame = true;
+		multiplayerPanel.setVisible(false);
+		beginGame(preparedGame, mightyLoveGameImage);
+	}
+
+	private void beginGame(Game preparedGame, Image gameImage) {
+		background = gameImage;
 		backButton.setVisible(true);
 		state = GameState.PLAYING;
-		game = new Game(track.getTitleName(), difficulty, track.getGameMusic(), instrument);
+		game = preparedGame;
 		game.start();
 		setFocusable(true); //게임창 (메인 프레임)에 키보드 포커스가 맞춰져 있도록 
 		requestFocusInWindow();
@@ -535,12 +571,22 @@ public class NetJam extends JFrame {
 	}
 	
 	private void goBack() {
+		if (multiplayerGame) {
+			multiplayerPanel.showCreateRoom();
+			returnToMultiplayer();
+			return;
+		}
 		if (state == GameState.SELECT) {
 			selectedMusic.close();
 			selectedMusic = null;
 			enterMain();
 			return;
 		}
+		clearGame();
+		enterTrackSelection();
+	}
+
+	private void clearGame() {
 		if (state == GameState.PLAYING) {
 			game.close();
 			game = null;
@@ -549,7 +595,14 @@ public class NetJam extends JFrame {
 		}
 		completedGame = null;
 		fadeOpacity = 0;
-		enterTrackSelection();
+	}
+
+	void returnToMultiplayer() {
+		clearGame();
+		multiplayerGame = false;
+		state = GameState.MULTIPLAYER;
+		backButton.setVisible(false);
+		multiplayerPanel.setVisible(true);
 	}
 	
 	// <시작버튼 이벤트 처리 함수> 

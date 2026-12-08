@@ -17,6 +17,8 @@ import netJam.NoteCharts.Instrument;
 final class InstSelectPanel extends JPanel {
 	private final Instrument[] instruments = {Instrument.DRUM, Instrument.BASS, Instrument.KEYBOARD, Instrument.GUITAR};
 	private final JLabel instrumentLabel = new JLabel("", JLabel.CENTER);
+	private final JButton leftButton;
+	private final JButton rightButton;
 	private int selectedIndex;
 
 	InstSelectPanel(Runnable onSelectionChanged) {
@@ -25,9 +27,16 @@ final class InstSelectPanel extends JPanel {
 		instrumentLabel.setFont(new Font("Dialog", Font.BOLD, 22));
 		instrumentLabel.setForeground(Color.BLACK);
 		add(instrumentLabel, BorderLayout.CENTER);
-		add(arrowButton("left", () -> moveSelection(-1, onSelectionChanged)), BorderLayout.WEST);
-		add(arrowButton("right", () -> moveSelection(1, onSelectionChanged)), BorderLayout.EAST);
+		leftButton = arrowButton("left", () -> moveSelection(-1, onSelectionChanged));
+		rightButton = arrowButton("right", () -> moveSelection(1, onSelectionChanged));
+		add(leftButton, BorderLayout.WEST);
+		add(rightButton, BorderLayout.EAST);
 		updateInstrumentLabel();
+	}
+
+	void setSelectionEnabled(boolean enabled) {
+		leftButton.setEnabled(enabled);
+		rightButton.setEnabled(enabled);
 	}
 
 	Instrument getSelectedInstrument() {

@@ -86,6 +86,10 @@ public class Game extends Thread {
 		this.pressedLanes = new boolean[instrument.lanes.size()];
 		gameMusic = new Music(musicTitle, false);
 	}
+
+	boolean isMusicLoaded() {
+		return gameMusic.isLoaded();
+	}
 	
 	// 게임 화면에서 그려줘야 하는 요소들 
 	public void screenDraw(Graphics2D g) {
