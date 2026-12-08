@@ -19,16 +19,26 @@ public final class NoteCharts {
 			new Lane("F", KeyEvent.VK_F, 538, 1, null),
 			new Lane("J", KeyEvent.VK_J, 642, 1, null),
 			new Lane("K", KeyEvent.VK_K, 746, 1, null))),
-		KEYBOARD,
-		GUITAR;
+		KEYBOARD(Direction.DOWN, 580, List.of(
+			new Lane("S", KeyEvent.VK_S, 228, 1, null),
+			new Lane("D", KeyEvent.VK_D, 332, 1, null),
+			new Lane("F", KeyEvent.VK_F, 436, 1, null),
+			new Lane("G", KeyEvent.VK_G, 540, 1, null),
+			new Lane("H", KeyEvent.VK_H, 644, 1, null),
+			new Lane("J", KeyEvent.VK_J, 748, 1, null),
+			new Lane("K", KeyEvent.VK_K, 852, 1, null),
+			new Lane("L", KeyEvent.VK_L, 956, 1, null))),
+		GUITAR(Direction.DOWN, 580, List.of(
+			new Lane("S", KeyEvent.VK_S, 332, 1, null),
+			new Lane("D", KeyEvent.VK_D, 436, 1, null),
+			new Lane("F", KeyEvent.VK_F, 540, 1, null),
+			new Lane("J", KeyEvent.VK_J, 644, 1, null),
+			new Lane("K", KeyEvent.VK_K, 748, 1, null),
+			new Lane("L", KeyEvent.VK_L, 852, 1, null)));
 
 		Direction direction;
 		int judgementY;
 		List<Lane> lanes;
-
-		Instrument() {
-			this(Direction.DOWN, 580, List.of());
-		}
 
 		Instrument(Direction direction, int judgementY, List<Lane> lanes) {
 			this.direction = direction;
@@ -93,6 +103,8 @@ public final class NoteCharts {
 		new Chart("Bensound - Energy.mp3", "Easy", Instrument.DRUM, singleNote()),
 		new Chart("Bensound - Energy.mp3", "Hard", Instrument.DRUM, singleNote()),
 		new Chart("Bensound - Energy.mp3", "Easy", Instrument.BASS, energyBassEasy()),
+		new Chart("Bensound - Energy.mp3", "Easy", Instrument.GUITAR, energyGuitarEasy()),
+		new Chart("Bensound - Energy.mp3", "Easy", Instrument.KEYBOARD, energyKeyboardEasy()),
 		new Chart("Joakim Karud - Wild Flower.mp3", "Easy", Instrument.DRUM, singleNote()),
 		new Chart("Joakim Karud - Wild Flower.mp3", "Hard", Instrument.DRUM, singleNote()),
 		new Chart("Joakim Karud - Mighty Love.mp3", "Easy", Instrument.DRUM, mightyLoveEasy()),
@@ -144,6 +156,24 @@ public final class NoteCharts {
 			new Beat(start + beat * 12, "D"),
 			new Beat(start + beat * 12, "K")
 		};
+	}
+
+	private static Beat[] energyGuitarEasy() {
+		return energyPracticeChart("S", "D", "F", "J", "K", "L", "K", "J", "F", "D", "S");
+	}
+
+	private static Beat[] energyKeyboardEasy() {
+		return energyPracticeChart("S", "D", "F", "G", "H", "J", "K", "L", "K", "J", "H", "G", "F", "D", "S");
+	}
+
+	private static Beat[] energyPracticeChart(String... notes) {
+		int start = 3000 - Main.REACH_TIME * 1000;
+		int gap = 600;
+		Beat[] beats = new Beat[notes.length];
+		for (int i = 0; i < notes.length; i++) {
+			beats[i] = new Beat(start + gap * i, notes[i]);
+		}
+		return beats;
 	}
 
 	private static Beat[] mightyLoveEasy() {

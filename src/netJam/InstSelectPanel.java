@@ -58,8 +58,8 @@ final class InstSelectPanel extends JPanel {
 		}
 		switch (instrument) {
 			case DRUM: instrumentLabel.setText("드럼 7키"); break;
-			case GUITAR: instrumentLabel.setText("기타"); break;
-			case KEYBOARD: instrumentLabel.setText("키보드"); break;
+			case GUITAR: instrumentLabel.setText("기타 6키"); break;
+			case KEYBOARD: instrumentLabel.setText("키보드 8키"); break;
 			case BASS: instrumentLabel.setText("베이스 4키"); break;
 		}
 	}
