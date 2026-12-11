@@ -79,6 +79,7 @@ final class MultiplayerPanel extends JPanel {
 		serverAddress = "";
 		errorLabel.setText(" ");
 		cards.show(this, "create");
+		sendRequest(new Msg(MsgType.ROOM_LIST_REQ, null));
 	}
 
 	private JPanel createRoomPanel() {
