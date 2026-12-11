@@ -7,8 +7,13 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.net.Socket;
 
+import protocol.MsgType;
+
 // 인게임 소켓 - 클라이언트 한 명당 하나 (문자열 한 줄씩, UTF-8)
 public class GameHandler implements Runnable {
+
+	// 형식 오류 응답: ERR|BAD_FORMAT
+	private static final String BAD_FORMAT = MsgType.ERR + "|" + MsgType.E_BAD_FORMAT;
 
 	private GameServer server;
 	private Socket socket;
@@ -29,27 +34,45 @@ public class GameHandler implements Runnable {
 			in = new BufferedReader(new InputStreamReader(socket.getInputStream(), "UTF-8"));
 			out = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), "UTF-8"));
 
-			// 첫 줄은 CONN|유저ID
-			String[] first = in.readLine().split("\\|");
-			room = server.findRoomByUser(first[1]);   
-			if (first[0].equals("CONN") && room != null && room.connectGame(first[1], this)) {
-				userId = first[1];
-				sendLine("CONN_OK");
-			} else {
-				sendLine("CONN_FAIL|NOT_IN_ROOM");
-				close();
-				return;
-			}
-
+			// 한 줄씩 읽고 첫 단어(명령어)로 나눠서 처리
+			// CONN이 먼저 성공해야(userId가 생겨야) 다른 명령을 받는다
 			String line;
 			while ((line = in.readLine()) != null) {
 				String[] p = line.split("\\|");
-				// NOTE_JUDGE|유저ID|악기|판정|점수
-				if (p[0].equals("NOTE_JUDGE") && p.length == 5) {
-					room.noteJudge(userId, p[2], p[3], Integer.parseInt(p[4]));
-				} else {
-					sendLine("ERR|BAD_FORMAT");
+
+				switch (p[0]) {
+				case MsgType.CONN: // CONN|유저ID
+					if (userId != null || p.length != 2) { // 이미 연결됐거나 형식 오류
+						sendLine(BAD_FORMAT);
+						break;
+					}
+					room = server.findRoomByUser(p[1]);
+					if (room != null && room.connectGame(p[1], this)) {
+						userId = p[1];
+						sendLine(MsgType.CONN_OK);
+					} else {
+						sendLine(MsgType.CONN_FAIL + "|" + MsgType.E_NOT_IN_ROOM);
+						return; // finally에서 소켓 닫음
+					}
+					break;
+
+				case MsgType.NOTE_JUDGE: // NOTE_JUDGE|유저ID|판정|개인점수
+					if (userId == null || p.length != 4) { // CONN 전이거나 형식 오류
+						sendLine(BAD_FORMAT);
+						break;
+					}
+					try {
+						room.noteJudge(userId, p[2], Integer.parseInt(p[3]));
+					} catch (NumberFormatException e) { // 점수가 숫자가 아님
+						sendLine(BAD_FORMAT);
+					}
+					break;
+
+				default:
+					sendLine(BAD_FORMAT);
 				}
+				
+				
 			}
 		} catch (Exception e) {
 			// 연결 끊김 또는 형식 오류
