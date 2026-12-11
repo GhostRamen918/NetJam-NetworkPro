@@ -183,16 +183,16 @@ public class Room {
 		// 누가 무슨 악기인지 저장
 		Map<String, String> instByUser = new HashMap<>();
 		for (Player p : players.values()) {
-			instByUser.put(p.userId, p.inst);
-			
-			// 해당 방에 있는 플레이어들의 로드가 되었는지의 값 초기화 
+			// 해당 방에 있는 플레이어들의 로드가 되었는지의 값 초기화
 			p.loaded = false;
 			instByUser.put(p.userId, p.inst);
-			
-			// 게임 로드하라는 메시지 보내기
+		}
+
+		// 목록을 다 채운 다음에 보내기 (채우면서 보내면 앞 사람은 덜 찬 목록을 받음)
+		for (Player p : players.values()) {
 			p.control.send(new GameLoadMsg(songId, difficulty, instByUser));
 		}
-		server.log("게임 로드: 방 " + roomId);
+		server.log("게임 로드: 방 " + roomId + " " + instByUser);
 		
 		// 10초 안에 전원 LOAD_DONE이 안 오면 취소
 		loadTimer = new Timer(true);
@@ -230,10 +230,12 @@ public class Room {
 		if (loadTimer != null) loadTimer.cancel();
 		
 		state = "PLAYING";
+		// 서버 시각 기준 3초 뒤의 시각 (모두 같은 값을 받도록 반복문 밖에서 한 번만 계산)
+		long targetTime = System.currentTimeMillis() + 3000;
 		for (Player player : players.values()) {
-			player.control.send(new PlaySyncMsg(3000)); // 3초 후에 보내기 
+			player.control.send(new PlaySyncMsg(targetTime));
 		}
-		server.log("전원 로드 완료: 방 " + roomId);
+		server.log("전원 로드 완료: 방 " + roomId + ", PLAY_SYNC targetTime=" + targetTime);
 		
 	}
 	
