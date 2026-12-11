@@ -534,14 +534,17 @@ public class NetJam extends JFrame {
 	}
 
 	Game prepareMultiplayerGame(GameLoadMsg load, String userId) {
-		if (!SongId.MIGHTY_LOVE.equals(load.getSongId())) {
+		String musicFile;
+		if (load.getSongId().equals("0")) {
+			musicFile = mightyLoveTrack.getGameMusic();
+		}
+		else {
 			throw new IllegalArgumentException("지원하지 않는 곡이에요.");
 		}
 		String inst = load.getInstByUser().get(userId);
 		if (inst == null) throw new IllegalArgumentException("서버에서 내 악기를 받지 못했어요.");
 		Instrument instrument = Instrument.valueOf(inst);
 		String difficulty = load.getDifficulty();
-		String musicFile = mightyLoveTrack.getGameMusic();
 		if (!NoteCharts.hasChart(musicFile, difficulty, instrument)) {
 			throw new IllegalArgumentException("이 악기와 난이도의 채보가 없어요.");
 		}

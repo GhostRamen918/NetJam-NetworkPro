@@ -129,7 +129,7 @@ public final class NoteCharts {
 
 	private static Chart findChart(String musicFile, String difficulty, Instrument instrument) {
 		for (Chart chart : CHARTS) {
-			if (chart.musicFile.equals(musicFile) && chart.difficulty.equals(difficulty)
+			if (chart.musicFile.equals(musicFile) && chart.difficulty.equalsIgnoreCase(difficulty)
 					&& chart.instrument == instrument) {
 				return chart;
 			}

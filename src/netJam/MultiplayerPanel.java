@@ -251,7 +251,7 @@ final class MultiplayerPanel extends JPanel {
 						if (connection == socket) beginGameLoading(address, request.getUserId(), (GameLoadMsg) message);
 					});
 				} else if (message instanceof PlaySyncMsg) {
-					long startTime = System.currentTimeMillis() + ((PlaySyncMsg) message).getTargetTime();
+					long startTime = ((PlaySyncMsg) message).getTargetTime();
 					SwingUtilities.invokeLater(() -> {
 						if (connection == socket) scheduleGameStart(startTime);
 					});
