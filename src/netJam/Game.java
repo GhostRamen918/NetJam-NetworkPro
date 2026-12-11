@@ -7,6 +7,9 @@ import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.RenderingHints;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.TreeMap;
 
 import javax.swing.ImageIcon;
 
@@ -14,6 +17,14 @@ import netJam.NoteCharts.Instrument;
 import netJam.NoteCharts.Lane;
 
 public class Game extends Thread {
+	interface JudgementSender {
+		void send(String judgement, int baseScore);
+	}
+
+	private static final int MISS_FLASH_MILLIS = 300;
+	private final JudgementSender judgementSender;
+	private final Map<String, String> instrumentsByUser;
+	private final Map<String, Long> missFlashUntil = new HashMap<>();
 	// Thread : 하나의 프로그램 안에서 실행되는 작은 프로그램.
 	// 즉, 전반적인 게임 틀 안에서 하나의 게임이 하나의 단위로써 동작 ==> Thread 이용 
 	// 2. note 경로 구분선 이미지 
@@ -40,11 +51,25 @@ public class Game extends Thread {
 	
 	// 점수
 	private int totalScore=0;
+	private int baseScoreTotal;
 	private int combo=0;
 	private int maxCombo=0;
 	
 	private final ArrayList<Note> noteList = new ArrayList<>();
 	private volatile boolean allNotesSpawned;
+
+	void update() {
+		synchronized (noteList) {
+			var notes = noteList.iterator();
+			while (notes.hasNext()) {
+				Note note = notes.next();
+				if (!note.isProceeded()) {
+					notes.remove();
+					if (note.hasMissed()) applyJudgement("Miss");
+				}
+			}
+		}
+	}
 
 	public boolean hasFinishedNotes() {
 		// 다른 스레드가 같이 쓰고 있어서 안전하게 쓰기 위해
@@ -54,7 +79,7 @@ public class Game extends Thread {
 	}
 
 	public void drawResult(Graphics2D g) {
-		Grade grade = new Grade(totalScore, maxCombo, beats.length);
+		Grade grade = new Grade(baseScoreTotal, maxCombo, beats.length);
 		g.setColor(Color.BLACK);
 		g.fillRect(0, 0, Main.SCREEN_WIDTH, Main.SCREEN_HEIGHT);
 		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
@@ -69,7 +94,7 @@ public class Game extends Thread {
 		drawCentered(g, grade.rank, 388);
 		g.setColor(Color.WHITE);
 		g.setFont(new Font("Dialog", Font.BOLD, 36));
-		drawCentered(g, "최종 점수  " + grade.total, 467);
+		drawCentered(g, "최종 점수  " + totalScore, 467);
 		drawCentered(g, "최고 콤보  " + grade.maxCombo, 532);
 	}
 
@@ -79,10 +104,17 @@ public class Game extends Thread {
 	}
 
 	public Game(String titleName, String difficulty, String musicTitle, Instrument instrument) {
+		this(titleName, difficulty, musicTitle, instrument, Map.of(), null);
+	}
+
+	Game(String titleName, String difficulty, String musicTitle, Instrument instrument,
+			Map<String, String> instrumentsByUser, JudgementSender judgementSender) {
 		this.titleName = titleName;
 		this.difficulty = difficulty;
 		this.beats = NoteCharts.getBeats(musicTitle, difficulty, instrument);
 		this.instrument = instrument;
+		this.instrumentsByUser = new TreeMap<>(instrumentsByUser);
+		this.judgementSender = judgementSender;
 		this.pressedLanes = new boolean[instrument.lanes.size()];
 		gameMusic = new Music(musicTitle, false);
 	}
@@ -100,17 +132,8 @@ public class Game extends Thread {
 		// 5. note 이미지 - noteList(ArrayList)
 		Graphics2D noteGraphics = (Graphics2D) g.create();
 		synchronized (noteList) {
-			for (int i = 0; i < noteList.size(); i++) {
-				Note note = noteList.get(i);
-				if (note.hasMissed()) {
-					judgeImage = new ImageIcon(Main.class.getResource("images/judgeMiss.png")).getImage();
-				}
-				if (!note.isProceeded()) {
-					noteList.remove(i);
-					i--;
-				} else {
-					note.screenDraw(noteGraphics);
-				}
+			for (Note note : noteList) {
+				if (note.isProceeded()) note.screenDraw(noteGraphics);
 			}
 		}
 		noteGraphics.dispose();
@@ -135,6 +158,34 @@ public class Game extends Thread {
 		g.drawImage(yellowFlareImage, 335, 330, null);
 		g.drawImage(judgeImage, 460, 420, null);
 		drawKeyPads(g);
+		drawParticipants(g);
+	}
+
+	void flashMiss(String userId) {
+		if (instrumentsByUser.containsKey(userId)) {
+			missFlashUntil.put(userId, System.currentTimeMillis() + MISS_FLASH_MILLIS);
+		}
+	}
+
+	private void drawParticipants(Graphics2D g) {
+		if (instrumentsByUser.isEmpty()) return;
+
+		Graphics2D participantGraphics = (Graphics2D) g.create();
+		participantGraphics.clipRect(24, 80, 144, 236);
+		participantGraphics.setFont(new Font("Dialog", Font.BOLD, 14));
+		long now = System.currentTimeMillis();
+		int y = 80;
+		for (Map.Entry<String, String> participant : instrumentsByUser.entrySet()) {
+			String userId = participant.getKey();
+			boolean flashing = missFlashUntil.getOrDefault(userId, 0L) > now;
+			participantGraphics.setColor(flashing ? new Color(179, 37, 48) : new Color(39, 43, 55));
+			participantGraphics.fillRoundRect(24, y, 144, 50, 12, 12);
+			participantGraphics.setColor(Color.WHITE);
+			participantGraphics.drawString(participant.getValue(), 34, y + 20);
+			participantGraphics.drawString(userId, 34, y + 39);
+			y += 60;
+		}
+		participantGraphics.dispose();
 	}
 
 	private void drawLanes(Graphics2D g) {
@@ -197,6 +248,10 @@ public class Game extends Thread {
 	public void close() { 
 		gameMusic.close();
 		this.interrupt();
+		synchronized (noteList) {
+			for (Note note : noteList) note.close();
+			noteList.clear();
+		}
 	}
 	
 	// <note 떨어뜨리는 함수>
@@ -208,9 +263,10 @@ public class Game extends Thread {
 			boolean dropped = false;
 			if(beats[i].getTime() <= gameMusic.getTime()) { // 비트가 떨어지는 시간대가 gameMusic의 시간보다 작다면 (곡이 진행되고 있다면)  
 				Note note = new Note(beats[i].getNoteName(), instrument);  // 노트 만든다
-				note.start();
 				synchronized (noteList) {
+					if (isInterrupted()) return;
 					noteList.add(note);
+					note.start();
 				}
 				i++;
 			}
@@ -229,17 +285,27 @@ public class Game extends Thread {
 	
 	//<판정 함수> - 유저가 입력한 키가 실제 note의 키와 동일하면 Note.java의 judge함수에서 값을 받아서 judgeEvent 함수에 넘긴다. 
 	public void judge(String input) {
+		update();
 		synchronized (noteList) {
 			for (Note note : noteList) {
 				if (note.isProceeded() && input.equals(note.getNoteType())) {
-					String result = note.judge();
-					judgeEvent(result);
-					comboEvent(result);
-					totalScore += Grade.pointsFor(result);
+					applyJudgement(note.judge());
 					break;
 				}
 			}
 		}
+	}
+
+	private void applyJudgement(String result) {
+		if ("None".equals(result)) return;
+
+		judgeEvent(result);
+		comboEvent(result);
+		int baseScore = Grade.pointsFor(result);
+		baseScoreTotal += baseScore;
+		int multiplier = judgementSender == null ? 1 : 1 + combo / 10;
+		totalScore += baseScore * multiplier;
+		if (judgementSender != null) judgementSender.send(result, baseScore);
 	}
 	
 	//<판정 이벤트 함수> - Note.java의 judge결과에 따라 이미지를 노출한다. 

@@ -11,6 +11,8 @@ import java.io.OutputStreamWriter;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -53,6 +55,7 @@ final class MultiplayerPanel extends JPanel {
 	private String serverAddress = "";
 	private Socket connection;
 	private Socket gameConnection;
+	private ExecutorService noteSender;
 	private ObjectOutputStream lobbyOutput;
 	private PlayerInfo localPlayer;
 	private Msg pendingLobbyRequest;
@@ -291,19 +294,32 @@ final class MultiplayerPanel extends JPanel {
 			}
 			socket.setSoTimeout(0);
 
-			Game loadedGame = netJam.prepareMultiplayerGame(load, userId);
+			Game loadedGame = netJam.prepareMultiplayerGame(load, userId,
+					(judgement, baseScore) -> queueNoteJudgement(socket, output, userId, judgement, baseScore));
 			SwingUtilities.invokeLater(() -> {
 				if (gameConnection != socket || socket.isClosed()) {
 					loadedGame.close();
 					return;
 				}
+				noteSender = Executors.newSingleThreadExecutor(task -> {
+					Thread thread = new Thread(task, "note-sender");
+					thread.setDaemon(true);
+					return thread;
+				});
 				preparedGame = loadedGame;
 				lobbyErrorLabel.setText("다른 참가자의 로드를 기다리는 중...");
 				sendControlRequest(new Msg(MsgType.LOAD_DONE, userId));
 			});
 
-			while (input.readLine() != null) {
-				// 판정 중계용 SYNC_STATUS는 이후 플레이 화면에서 사용한다.
+			String line;
+			while ((line = input.readLine()) != null) {
+				String[] fields = line.split("\\|", -1);
+				if (fields.length == 3 && MsgType.SYNC_STATUS.equals(fields[0]) && "Miss".equals(fields[2])) {
+					String missedUserId = fields[1];
+					SwingUtilities.invokeLater(() -> {
+						if (gameConnection == socket) loadedGame.flashMiss(missedUserId);
+					});
+				}
 			}
 			reportGameFailure(socket, "노트 서버 연결이 끊겼어요.");
 		} catch (IOException e) {
@@ -311,6 +327,26 @@ final class MultiplayerPanel extends JPanel {
 		} catch (IllegalArgumentException | IllegalStateException e) {
 			reportGameFailure(socket, e.getMessage());
 		}
+	}
+
+	private void queueNoteJudgement(Socket socket, BufferedWriter output, String userId,
+			String judgement, int baseScore) {
+		if (gameConnection != socket || socket.isClosed() || noteSender == null || noteSender.isShutdown()) return;
+
+		String line = MsgType.NOTE_JUDGE + "|" + userId + "|" + judgement + "|" + baseScore;
+		noteSender.execute(() -> {
+			try {
+				output.write(line + "\n");
+				output.flush();
+			} catch (IOException e) {
+				reportGameFailure(socket, "노트 판정을 서버에 보내지 못했어요.");
+				closeSocket(socket);
+			}
+		});
+	}
+
+	void finishNoteSending() {
+		if (noteSender != null) noteSender.shutdown();
 	}
 
 	private void scheduleGameStart(long startTime) {
@@ -350,6 +386,8 @@ final class MultiplayerPanel extends JPanel {
 		Socket socket = gameConnection;
 		gameConnection = null;
 		closeSocket(socket);
+		if (noteSender != null) noteSender.shutdownNow();
+		noteSender = null;
 	}
 
 	private void queueInstrumentSelection() {

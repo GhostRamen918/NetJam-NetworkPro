@@ -13,8 +13,9 @@ public class Note extends Thread {
 	private Image noteBasicImage = new ImageIcon(Main.class.getResource("images/noteBasic.png")).getImage();
 	private Lane lane;
 	private Instrument instrument;
-	private int y;
-	private boolean proceeded = true;
+	private volatile int y;
+	private volatile boolean proceeded = true;
+	private boolean missed;
 
 	public Note(String noteType, Instrument instrument) {
 		this.lane = instrument.laneFor(noteType);
@@ -34,7 +35,7 @@ public class Note extends Thread {
 		return y;
 	}
 
-	public void close() {
+	public synchronized void close() {
 		proceeded = false;
 	}
 
@@ -44,16 +45,18 @@ public class Note extends Thread {
 		}
 	}
 
-	public void drop() {
+	public synchronized void drop() {
+		if (!proceeded) return;
 		y += instrument.direction.step * Main.NOTE_SPEED;
-		if (hasMissed()) {
+		if (distancePastJudgementLine() > 40) {
+			missed = true;
 			System.out.println("Miss");
 			close();
 		}
 	}
 
-	public boolean hasMissed() {
-		return distancePastJudgementLine() > 40;
+	public synchronized boolean hasMissed() {
+		return missed;
 	}
 
 	private int distancePastJudgementLine() {
@@ -75,7 +78,8 @@ public class Note extends Thread {
 		}
 	}
 
-	public String judge() {
+	public synchronized String judge() {
+		if (!proceeded) return "None";
 		int distance = distancePastJudgementLine();
 		String result;
 		if (distance < -45 || distance > 40) {

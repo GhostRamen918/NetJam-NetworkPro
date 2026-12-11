@@ -454,8 +454,9 @@ public class NetJam extends JFrame {
 	
 	private void updateGameScreen() {
 		if (state == GameState.PLAYING) {
-			//game.update();
+			game.update();
 			if (game.hasFinishedNotes()) {
+				if (multiplayerGame) multiplayerPanel.finishNoteSending();
 				completedGame = game;
 				game = null;
 				fadeOpacity = 0;
@@ -533,10 +534,12 @@ public class NetJam extends JFrame {
 		beginGame(new Game(track.getTitleName(), difficulty, track.getGameMusic(), instrument), gameImage);
 	}
 
-	Game prepareMultiplayerGame(GameLoadMsg load, String userId) {
+	Game prepareMultiplayerGame(GameLoadMsg load, String userId, Game.JudgementSender judgementSender) {
 		String musicFile;
+		Track currentTrack;
 		if (load.getSongId().equals("0")) {
-			musicFile = mightyLoveTrack.getGameMusic();
+			currentTrack = mightyLoveTrack;
+			musicFile = currentTrack.getGameMusic();
 		}
 		else {
 			throw new IllegalArgumentException("지원하지 않는 곡이에요.");
@@ -548,7 +551,8 @@ public class NetJam extends JFrame {
 		if (!NoteCharts.hasChart(musicFile, difficulty, instrument)) {
 			throw new IllegalArgumentException("이 악기와 난이도의 채보가 없어요.");
 		}
-		Game preparedGame = new Game(mightyLoveTrack.getTitleName(), difficulty, musicFile, instrument);
+		Game preparedGame = new Game(currentTrack.getTitleName(), difficulty, musicFile, instrument,
+				load.getInstByUser(), judgementSender);
 		if (!preparedGame.isMusicLoaded()) {
 			throw new IllegalStateException("곡을 불러오지 못했어요.");
 		}
