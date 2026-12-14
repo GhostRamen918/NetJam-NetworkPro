@@ -440,7 +440,7 @@ public class NetJam extends JFrame {
 			completedGame.drawResult(g);
 			return;
 		}
-		g.drawImage(background, 0, 0, null);
+		g.drawImage(background, 0, 0, Main.SCREEN_WIDTH, Main.SCREEN_HEIGHT, null);
 		if (state == GameState.SELECT) {
 			g.drawImage(selectedImage, 340, 100, null);
 			g.drawImage(titleImage, 340, 110, null);

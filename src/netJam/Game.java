@@ -49,6 +49,7 @@ public class Game extends Thread {
 	private final Image noteRoutePressedImage = new ImageIcon(Main.class.getResource("images/noteRoutePressed.png")).getImage();
 	private final Image keyPadImage = new ImageIcon(Main.class.getResource("images/keyPadBasic.png")).getImage();
 	private final Image keyPadPressedImage = new ImageIcon(Main.class.getResource("images/keyPadPressed.png")).getImage();
+	private final Image resultBackgroundImage = new ImageIcon(Main.class.getResource("images/resultBackground.jpg")).getImage();
 	private final Instrument instrument;
 	private final boolean[] pressedLanes;
 	// 8. 판정 이미지 - 판정 결과(Miss, Late, Good, Great, Perfect, Early) 및 판정결과 아래의 노란 불꽃 이미지 
@@ -93,9 +94,14 @@ public class Game extends Thread {
 
 	public void drawResult(Graphics2D g) {
 		Grade grade = new Grade(baseScoreTotal, maxCombo, beats.length);
-		g.setColor(Color.BLACK);
-		g.fillRect(0, 0, Main.SCREEN_WIDTH, Main.SCREEN_HEIGHT);
+		//g.setColor(Color.BLACK);
+		//g.fillRect(0, 0, Main.SCREEN_WIDTH, Main.SCREEN_HEIGHT);
+		g.drawImage(resultBackgroundImage, 0, 0, Main.SCREEN_WIDTH, Main.SCREEN_WIDTH, null);
 		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+		if (!instrumentsByUser.isEmpty()) {
+			drawMultiplayerResult(g, grade);
+			return;
+		}
 		g.setColor(Color.WHITE);
 		g.setFont(new Font("Dialog", Font.BOLD, 52));
 		drawCentered(g, "결과", 180);
@@ -109,6 +115,63 @@ public class Game extends Thread {
 		g.setFont(new Font("Dialog", Font.BOLD, 36));
 		drawCentered(g, "최종 점수  " + totalScore, 467);
 		drawCentered(g, "최고 콤보  " + grade.maxCombo, 532);
+	}
+
+	private void drawMultiplayerResult(Graphics2D g, Grade grade) {
+		Color secondaryText = new Color(192, 200, 216);
+		//둥근 모서리 안꺠지게
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		g.setColor(new Color(16, 21, 33, 238));
+		g.fillRoundRect(112, 110, 1056, 500, 28, 28);
+		g.setColor(Color.WHITE);
+		g.setFont(new Font("Dialog", Font.BOLD, 38));
+		g.drawString("멀티플레이 결과", 148, 170);
+		g.setColor(secondaryText);
+		g.setFont(new Font("Dialog", Font.PLAIN, 19));
+		g.drawString(titleName + " / " + difficulty, 148, 202);
+
+		g.setColor(new Color(33, 41, 58));
+		g.fillRoundRect(148, 236, 306, 330, 20, 20);
+		g.fillRoundRect(476, 236, 656, 330, 20, 20);
+		g.setColor(secondaryText);
+		g.setFont(new Font("Dialog", Font.PLAIN, 19));
+		g.drawString("팀 점수", 176, 280);
+		g.drawString("팀 랭크", 176, 368);
+		g.setColor(Color.WHITE);
+		g.setFont(new Font("Dialog", Font.BOLD, 34));
+		g.drawString("—", 176, 321);
+		g.drawString("—", 176, 409);
+		g.setColor(secondaryText);
+		g.drawLine(176, 437, 426, 437);
+		g.setFont(new Font("Dialog", Font.PLAIN, 18));
+		g.drawString("내 점수  " + totalScore, 176, 474);
+		g.drawString("내 랭크  " + grade.rank + "   ·   최고 콤보  " + grade.maxCombo, 176, 512);
+
+		g.setColor(Color.WHITE);
+		g.setFont(new Font("Dialog", Font.BOLD, 24));
+		g.drawString("팀 내 순위표", 502, 280);
+		g.setColor(secondaryText);
+		g.setFont(new Font("Dialog", Font.PLAIN, 17));
+		g.drawString("순위", 512, 320);
+		g.drawString("플레이어", 610, 320);
+		g.drawString("악기", 870, 320);
+		g.drawString("점수", 1034, 320);
+
+		int rowY = 335;
+		for (Map.Entry<String, String> participant : instrumentsByUser.entrySet()) {
+			g.setColor(new Color(46, 55, 74));
+			g.fillRoundRect(502, rowY, 604, 42, 12, 12);
+			g.setColor(Color.WHITE);
+			g.drawString("—", 520, rowY + 27);
+			g.drawString(participant.getValue(), 870, rowY + 27);
+			g.drawString("—", 1040, rowY + 27);
+
+			Graphics2D nameGraphics = (Graphics2D) g.create();
+			nameGraphics.clipRect(610, rowY, 240, 42);
+			nameGraphics.drawString(participant.getKey(), 610, rowY + 27);
+			nameGraphics.dispose();
+			rowY += 50;
+		}
 	}
 
 	private void drawCentered(Graphics2D g, String text, int y) {
