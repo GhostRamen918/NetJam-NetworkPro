@@ -49,7 +49,7 @@ public class NetJam extends JFrame {
 	private ImageIcon backButtonBasicImage = new ImageIcon(Main.class.getResource("images/backButtonBasic.png"));
 	private ImageIcon backButtonEnteredImage = new ImageIcon(Main.class.getResource("images/backButtonEntered.png"));
 
-	private Image background = new ImageIcon(Main.class.getResource("images/introBackground(Title2).jpg"))
+	private Image background = new ImageIcon(Main.class.getResource("images/introBackground.png"))
 			.getImage();
 	private JLabel menuBarLabel = new JLabel(new ImageIcon(Main.class.getResource("images/menuBar.png")));
 
@@ -123,7 +123,7 @@ public class NetJam extends JFrame {
 		trackList.add(mightyLoveTrack);
 
 		setUndecorated(true); // 윈도우창 메뉴바 안 보이게끔 
-		setTitle("Dynamic Beat");
+		setTitle("NetJam");
 		setSize(Main.SCREEN_WIDTH, Main.SCREEN_HEIGHT);
 		setResizable(false); // 창 크기 변경 불가능하게
 		setLocationRelativeTo(null); // 창이 정 중앙에 뜨게 

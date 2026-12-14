@@ -16,7 +16,7 @@ public final class NoteCharts {
 			new Lane("J", KeyEvent.VK_J, 744, 1, "drumSmall1.mp3"),
 			new Lane("K", KeyEvent.VK_K, 848, 1, "drumSmall1.mp3"),
 			new Lane("L", KeyEvent.VK_L, 952, 1, "drumSmall1.mp3"))),
-		BASS(Direction.DOWN, 580, List.of(
+		BASS(Direction.LEFT, 580, List.of(
 			new Lane("D", KeyEvent.VK_D, 434, 1, null),
 			new Lane("F", KeyEvent.VK_F, 538, 1, null),
 			new Lane("J", KeyEvent.VK_J, 642, 1, null),
@@ -30,7 +30,7 @@ public final class NoteCharts {
 			new Lane("J", KeyEvent.VK_J, 748, 1, null),
 			new Lane("K", KeyEvent.VK_K, 852, 1, null),
 			new Lane("L", KeyEvent.VK_L, 956, 1, null))),
-		GUITAR(Direction.DOWN, 580, List.of(
+		GUITAR(Direction.LEFT, 580, List.of(
 			new Lane("S", KeyEvent.VK_S, 332, 1, null),
 			new Lane("D", KeyEvent.VK_D, 436, 1, null),
 			new Lane("F", KeyEvent.VK_F, 540, 1, null),
@@ -59,13 +59,7 @@ public final class NoteCharts {
 	}
 
 	enum Direction {
-		DOWN(1);
-
-		int step;
-
-		Direction(int step) {
-			this.step = step;
-		}
+		DOWN, LEFT
 	}
 
 	static final class Lane {

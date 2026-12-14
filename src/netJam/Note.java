@@ -20,7 +20,7 @@ public class Note extends Thread {
 	public Note(String noteType, Instrument instrument) {
 		this.lane = instrument.laneFor(noteType);
 		this.instrument = instrument;
-		this.y = instrument.judgementY - instrument.direction.step * TRAVEL_DISTANCE;
+		this.y = instrument.judgementY - TRAVEL_DISTANCE;
 	}
 
 	public String getNoteType() {
@@ -47,7 +47,7 @@ public class Note extends Thread {
 
 	public synchronized void drop() {
 		if (!proceeded) return;
-		y += instrument.direction.step * Main.NOTE_SPEED;
+		y += Main.NOTE_SPEED;
 		if (distancePastJudgementLine() > 40) {
 			missed = true;
 			System.out.println("Miss");
@@ -60,7 +60,7 @@ public class Note extends Thread {
 	}
 
 	private int distancePastJudgementLine() {
-		return (y - instrument.judgementY) * instrument.direction.step;
+		return y - instrument.judgementY;
 	}
 
 	@Override

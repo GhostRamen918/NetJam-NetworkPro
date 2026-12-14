@@ -6,6 +6,8 @@ import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
@@ -13,6 +15,7 @@ import java.util.TreeMap;
 
 import javax.swing.ImageIcon;
 
+import netJam.NoteCharts.Direction;
 import netJam.NoteCharts.Instrument;
 import netJam.NoteCharts.Lane;
 
@@ -22,6 +25,16 @@ public class Game extends Thread {
 	}
 
 	private static final int MISS_FLASH_MILLIS = 300;
+	private static final int ROUTE_TOP = 30;
+	private static final int GAME_INFO_Y = 660;
+	private static final int KEY_PAD_HEIGHT = 40;
+	private static final AffineTransform LEFT_PLAYFIELD = new AffineTransform();
+	static {
+		// 판정에 쓰는 좌표를 공유하고, 기타와 베이스 화면을 그릴 때만 회전한다.
+		LEFT_PLAYFIELD.translate(Main.SCREEN_WIDTH + ROUTE_TOP, -300);
+		LEFT_PLAYFIELD.rotate(Math.PI / 2);
+		LEFT_PLAYFIELD.scale(1, 1.65);
+	}
 	private final JudgementSender judgementSender;
 	private final Map<String, String> instrumentsByUser;
 	private final Map<String, Long> missFlashUntil = new HashMap<>();
@@ -125,18 +138,28 @@ public class Game extends Thread {
 	
 	// 게임 화면에서 그려줘야 하는 요소들 
 	public void screenDraw(Graphics2D g) {
-		drawLanes(g);
-		// 3. 게임정보 및  4. 판정선 이미지
-		g.drawImage(gameInfoImage, 0, 660, null); // 게임 정보 이미지 - 가수, 곡명, 점수 등이 나오는 반투명 검정색 영역
-		g.drawImage(judgementLineImage, 0, instrument.judgementY, null); // 판정선(빨간색 위아래 두 줄) 이미지
-		// 5. note 이미지 - noteList(ArrayList)
-		Graphics2D noteGraphics = (Graphics2D) g.create();
+		boolean movesLeft = instrument.direction == Direction.LEFT;
+		Graphics2D playfieldGraphics = (Graphics2D) g.create();
+		if (movesLeft) {
+			playfieldGraphics.transform(LEFT_PLAYFIELD);
+			playfieldGraphics.clipRect(0, ROUTE_TOP, Main.SCREEN_WIDTH, GAME_INFO_Y - ROUTE_TOP);
+		}
+		drawLanes(playfieldGraphics);
+		g.drawImage(gameInfoImage, 0, GAME_INFO_Y, null);
+		if (movesLeft) {
+			Lane first = instrument.lanes.get(0);
+			Lane last = instrument.lanes.get(instrument.lanes.size() - 1);
+			int laneEnd = last.x + last.widthInTiles * Lane.TILE_WIDTH;
+			playfieldGraphics.drawImage(judgementLineImage, first.x, instrument.judgementY,
+					laneEnd - first.x, KEY_PAD_HEIGHT, null);
+		} else {
+			playfieldGraphics.drawImage(judgementLineImage, 0, instrument.judgementY, null);
+		}
 		synchronized (noteList) {
 			for (Note note : noteList) {
-				if (note.isProceeded()) note.screenDraw(noteGraphics);
+				if (note.isProceeded()) note.screenDraw(playfieldGraphics);
 			}
 		}
-		noteGraphics.dispose();
 		g.setColor(Color.white);
 		// Antialiasing - 글자 안 깨지게.
 		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
@@ -153,11 +176,18 @@ public class Game extends Thread {
 		// 7. 곡정보 - 4) 콤보
 		g.setColor(Color.YELLOW);
 		g.setFont(new Font("Arial", Font.BOLD, 30));
-		g.drawString(Integer.toString(combo), 1140, 350);
-		// 8. 판정 이미지 - 판정 결과(Miss, Late, Good, Great, Perfect, Early) 및 판정결과 아래의 노란 불꽃 이미지 
-		g.drawImage(yellowFlareImage, 335, 330, null);
-		g.drawImage(judgeImage, 460, 420, null);
-		drawKeyPads(g);
+		if (movesLeft) {
+			String comboText = Integer.toString(combo);
+			g.drawString(comboText, 108 - g.getFontMetrics().stringWidth(comboText) / 2, 378);
+			g.drawImage(yellowFlareImage, 0, 390, 216, 121, null);
+			g.drawImage(judgeImage, 0, 430, 216, 48, null);
+		} else {
+			g.drawString(Integer.toString(combo), 1140, 350);
+			g.drawImage(yellowFlareImage, 335, 330, null);
+			g.drawImage(judgeImage, 460, 420, null);
+		}
+		drawKeyPads(playfieldGraphics, g, movesLeft);
+		playfieldGraphics.dispose();
 		drawParticipants(g);
 	}
 
@@ -193,25 +223,32 @@ public class Game extends Thread {
 			Lane lane = instrument.lanes.get(i);
 			Image route = pressedLanes[i] ? noteRoutePressedImage : noteRouteImage;
 			for (int tile = 0; tile < lane.widthInTiles; tile++) {
-				g.drawImage(route, lane.x + tile * Lane.TILE_WIDTH, 30, null);
+				g.drawImage(route, lane.x + tile * Lane.TILE_WIDTH, ROUTE_TOP, null);
 			}
-			g.drawImage(noteRouteLineImage, lane.x - 4, 30, null);
+			g.drawImage(noteRouteLineImage, lane.x - 4, ROUTE_TOP, null);
 		}
 		Lane last = instrument.lanes.get(instrument.lanes.size() - 1);
-		g.drawImage(noteRouteLineImage, last.x + last.widthInTiles * Lane.TILE_WIDTH, 30, null);
+		g.drawImage(noteRouteLineImage, last.x + last.widthInTiles * Lane.TILE_WIDTH, ROUTE_TOP, null);
 	}
 
-	private void drawKeyPads(Graphics2D g) {
-		g.setFont(new Font("Arial", Font.PLAIN, 26));
-		g.setColor(Color.DARK_GRAY);
+	private void drawKeyPads(Graphics2D playfieldGraphics, Graphics2D labelGraphics, boolean movesLeft) {
+		labelGraphics.setFont(new Font("Arial", Font.PLAIN, 26));
+		labelGraphics.setColor(Color.DARK_GRAY);
 		for (int i = 0; i < instrument.lanes.size(); i++) {
 			Lane lane = instrument.lanes.get(i);
 			String label = lane.noteName.equals("Space") ? "Space Bar" : lane.noteName;
 			int centerX = lane.x + lane.widthInTiles * Lane.TILE_WIDTH / 2;
-			g.drawString(label, centerX - g.getFontMetrics().stringWidth(label) / 2, instrument.judgementY + 29);
+			int labelY = instrument.judgementY + 29;
+			if (movesLeft) {
+				Point2D center = LEFT_PLAYFIELD.transform(
+						new Point2D.Double(centerX, instrument.judgementY + KEY_PAD_HEIGHT / 2), null);
+				centerX = (int) center.getX();
+				labelY = (int) center.getY() + labelGraphics.getFontMetrics().getAscent() / 3;
+			}
+			labelGraphics.drawString(label, centerX - labelGraphics.getFontMetrics().stringWidth(label) / 2, labelY);
 			Image pad = pressedLanes[i] ? keyPadPressedImage : keyPadImage;
 			for (int tile = 0; tile < lane.widthInTiles; tile++) {
-				g.drawImage(pad, lane.x + tile * Lane.TILE_WIDTH, instrument.judgementY, null);
+				playfieldGraphics.drawImage(pad, lane.x + tile * Lane.TILE_WIDTH, instrument.judgementY, null);
 			}
 		}
 	}
