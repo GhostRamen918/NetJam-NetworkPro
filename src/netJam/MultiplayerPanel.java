@@ -313,6 +313,7 @@ final class MultiplayerPanel extends JPanel {
 
 			Game loadedGame = netJam.prepareMultiplayerGame(load, userId,
 					(judgement, baseScore) -> queueNoteJudgement(socket, output, userId, judgement, baseScore));
+//스윙 이벤트 처리 스레드에 예약(AI 도움)
 			SwingUtilities.invokeLater(() -> {
 				if (gameConnection != socket || socket.isClosed()) {
 					loadedGame.close();
@@ -332,6 +333,7 @@ final class MultiplayerPanel extends JPanel {
 				String[] fields = line.split("\\|", -1);
 				if (fields.length == 3 && MsgType.SYNC_STATUS.equals(fields[0]) && "Miss".equals(fields[2])) {
 					String missedUserId = fields[1];
+//스윙 이벤트 처리 스레드에 예약(AI 도움)
 					SwingUtilities.invokeLater(() -> {
 						if (gameConnection == socket) loadedGame.flashMiss(missedUserId);
 					});
@@ -342,6 +344,7 @@ final class MultiplayerPanel extends JPanel {
 				finishedSending = socket.isOutputShutdown();
 			}
 			if (finishedSending) {
+//스윙 이벤트 처리 스레드에 예약(AI 도움)
 				SwingUtilities.invokeLater(() -> {
 					if (gameConnection == socket && pendingSongEnd != null) sendControlRequest(pendingSongEnd);
 				});
