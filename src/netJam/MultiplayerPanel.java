@@ -185,7 +185,7 @@ final class MultiplayerPanel extends JPanel {
 		return true;
 	}
 
-	// 방 생성·입장·목록 조회 요청을 별도 스레드에서 보낸다.
+	// 방 생성, 입장, 목록 조회 요청을 별도 스레드에서 send
 	private void sendRequest(Msg request) {
 		if (connection != null) return;
 		String address = serverAddressTextField.getText().trim();
@@ -370,7 +370,7 @@ final class MultiplayerPanel extends JPanel {
 		Socket socket = gameConnection;
 		if (socket == null || noteSender == null || noteSender.isShutdown()) return;
 		pendingSongEnd = finishedGame.createSongEnd(localPlayer.getUserId());
-		// 마지막 판정 뒤에 송신을 닫고, 서버가 판정을 모두 읽어 연결을 닫으면 SONG_END를 보낸다.
+		// 마지막 판정 뒤에 송신을 닫고, 서버가 판정을 모두 읽어 연결을 닫으면 SONG_END
 		noteSender.execute(() -> {
 			try {
 				synchronized (socket) {
@@ -384,7 +384,7 @@ final class MultiplayerPanel extends JPanel {
 		noteSender.shutdown();
 	}
 
-	// 서버가 보낸 시작 시각까지 남은 시간으로 타이머를 설정한다.
+	// 서버가 보낸 시작 시각까지 남은 시간으로 타이머를 설정
 	private void scheduleGameStart(long startTime) {
 		Socket socket = gameConnection;
 		if (socket == null || socket.isClosed() || preparedGame == null || startTimer != null) return;
@@ -592,7 +592,7 @@ final class MultiplayerPanel extends JPanel {
 		return panel;
 	}
 
-	// 서버의 방 상태를 화면에 반영하고 방장이 게임을 시작할 수 있는지 확인한다.
+	// 서버의 방 상태를 화면에 반영
 	private void showLobby(RoomStateMsg room, String userId) {
 		int capacity = GameServer.MAX_PLAYERS;
 		int participantsCount = room.getPlayers().size();
@@ -659,6 +659,7 @@ final class MultiplayerPanel extends JPanel {
 		}
 	}
 
+//참가자 라벨 컴포넌트
 	private static JPanel participantSlot(JLabel nameLabel, JLabel statusLabel) {
 		JPanel slotPanel = new JPanel();
 		slotPanel.setLayout(new BorderLayout(10, 0));
