@@ -21,6 +21,7 @@ import javax.swing.Timer;
 
 import netJam.NoteCharts.Instrument;
 import protocol.GameLoadMsg;
+import protocol.GameResultMsg;
 import protocol.SongId;
 
 public class NetJam extends JFrame {
@@ -61,6 +62,7 @@ public class NetJam extends JFrame {
 	private JButton easyButton = new JButton(easyButtonBasicImage);
 	private JButton hardButton = new JButton(hardButtonBasicImage);
 	private JButton backButton = new JButton(backButtonBasicImage);
+	private final JButton returnToLobbyButton = new JButton("대기실로");
 	private final JButton singlePlayerButton = new JButton("싱글플레이");
 	private final JButton multiplayerButton = new JButton("멀티플레이");
 	private final InstSelectPanel instrumentPanel = new InstSelectPanel(() -> refreshInstrumentSelect());
@@ -409,6 +411,10 @@ public class NetJam extends JFrame {
 			}
 		});
 		add(backButton);
+		returnToLobbyButton.setBounds(1012, 630, 156, 36);
+		returnToLobbyButton.setVisible(false);
+		returnToLobbyButton.addActionListener(e -> returnToMultiplayer());
+		add(returnToLobbyButton);
 
 		menuBarLabel.setBounds(0, 0, 1280, 30);
 		menuBarLabel.addMouseListener(new MouseAdapter() {
@@ -456,17 +462,18 @@ public class NetJam extends JFrame {
 		if (state == GameState.PLAYING) {
 			game.update();
 			if (game.hasFinishedNotes()) {
-				if (multiplayerGame) multiplayerPanel.finishNoteSending();
 				completedGame = game;
 				game = null;
 				fadeOpacity = 0;
 				fadeElapsedMillis = 0;
 				state = GameState.FADING_OUT;
+				if (multiplayerGame) multiplayerPanel.finishNoteSending(completedGame);
 			}
 		} else if (state == GameState.FADING_OUT) {
 			if (fadeOpacity == 255) {
 				completedGame.close();
 				state = GameState.RESULT;
+				if (multiplayerGame && completedGame.hasMultiplayerResult()) returnToLobbyButton.setVisible(true);
 			} else {
 				fadeElapsedMillis += Main.SLEEP_TIME;
 				fadeOpacity = Math.min(255, fadeElapsedMillis * 255 / RESULT_FADE_MILLIS);
@@ -567,7 +574,7 @@ public class NetJam extends JFrame {
 
 	private void beginGame(Game preparedGame, Image gameImage) {
 		background = gameImage;
-		backButton.setVisible(true);
+		backButton.setVisible(!multiplayerGame);
 		state = GameState.PLAYING;
 		game = preparedGame;
 		game.start();
@@ -578,11 +585,6 @@ public class NetJam extends JFrame {
 	}
 	
 	private void goBack() {
-		if (multiplayerGame) {
-			multiplayerPanel.showCreateRoom();
-			returnToMultiplayer();
-			return;
-		}
 		if (state == GameState.SELECT) {
 			selectedMusic.close();
 			selectedMusic = null;
@@ -609,7 +611,16 @@ public class NetJam extends JFrame {
 		multiplayerGame = false;
 		state = GameState.MULTIPLAYER;
 		backButton.setVisible(false);
+		returnToLobbyButton.setVisible(false);
 		multiplayerPanel.setVisible(true);
+	}
+
+	void showMultiplayerResult(GameResultMsg result, String localUserId) {
+		if (!multiplayerGame) return;
+		Game resultGame = state == GameState.PLAYING ? game : completedGame;
+		if (resultGame == null) return;
+		resultGame.setMultiplayerResult(result, localUserId);
+		if (state == GameState.RESULT) returnToLobbyButton.setVisible(true);
 	}
 	
 	// <시작버튼 이벤트 처리 함수> 

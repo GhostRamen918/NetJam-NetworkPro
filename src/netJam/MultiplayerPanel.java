@@ -62,6 +62,7 @@ final class MultiplayerPanel extends JPanel {
 	private String selectedInstrument;
 	private boolean canStartFromRoomState;
 	private Game preparedGame;
+	private SongEndMsg pendingSongEnd;
 	private Timer startTimer;
 
 	MultiplayerPanel(NetJam netJam) {
@@ -260,6 +261,14 @@ final class MultiplayerPanel extends JPanel {
 					SwingUtilities.invokeLater(() -> {
 						if (connection == socket) scheduleGameStart(startTime);
 					});
+				} else if (message instanceof GameResultMsg) {
+					SwingUtilities.invokeLater(() -> {
+						if (connection != socket || gameConnection == null) return;
+						closeGameConnection();
+						canStartFromRoomState = false;
+						updateLobbyButtons();
+						netJam.showMultiplayerResult((GameResultMsg) message, request.getUserId());
+					});
 				}
 			}
 		} catch (IOException | ClassNotFoundException e) {
@@ -325,7 +334,17 @@ final class MultiplayerPanel extends JPanel {
 					});
 				}
 			}
-			reportGameFailure(socket, "노트 서버 연결이 끊겼어요.");
+			boolean finishedSending;
+			synchronized (socket) {
+				finishedSending = socket.isOutputShutdown();
+			}
+			if (finishedSending) {
+				SwingUtilities.invokeLater(() -> {
+					if (gameConnection == socket && pendingSongEnd != null) sendControlRequest(pendingSongEnd);
+				});
+			} else {
+				reportGameFailure(socket, "노트 서버 연결이 끊겼어요.");
+			}
 		} catch (IOException e) {
 			reportGameFailure(socket, "노트 서버에 연결할 수 없어요.");
 		} catch (IllegalArgumentException | IllegalStateException e) {
@@ -349,8 +368,22 @@ final class MultiplayerPanel extends JPanel {
 		});
 	}
 
-	void finishNoteSending() {
-		if (noteSender != null) noteSender.shutdown();
+	void finishNoteSending(Game finishedGame) {
+		Socket socket = gameConnection;
+		if (socket == null || noteSender == null || noteSender.isShutdown()) return;
+		pendingSongEnd = finishedGame.createSongEnd(localPlayer.getUserId());
+		// 마지막 판정 뒤에 송신을 닫고, 서버가 판정을 모두 읽어 연결을 닫으면 SONG_END를 보낸다.
+		noteSender.execute(() -> {
+			try {
+				synchronized (socket) {
+					socket.shutdownOutput();
+				}
+			} catch (IOException e) {
+				reportGameFailure(socket, "노트 전송을 마치지 못했어요.");
+				closeSocket(socket);
+			}
+		});
+		noteSender.shutdown();
 	}
 
 	private void scheduleGameStart(long startTime) {
@@ -387,6 +420,7 @@ final class MultiplayerPanel extends JPanel {
 		startTimer = null;
 		if (preparedGame != null) preparedGame.close();
 		preparedGame = null;
+		pendingSongEnd = null;
 		Socket socket = gameConnection;
 		gameConnection = null;
 		closeSocket(socket);

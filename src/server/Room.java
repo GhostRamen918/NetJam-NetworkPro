@@ -254,6 +254,8 @@ public class Room {
 			player.good = 0;
 			player.miss = 0;
 			player.score = 0;
+			player.personalCombo = 0;
+			player.personalScore = 0;
 			player.songEnd = null;
 		}
 		// 서버 시각 기준 3초 뒤의 시각 (모두 같은 값을 받도록 반복문 밖에서 한 번만 계산)
@@ -313,6 +315,12 @@ public class Room {
 			else if (judge.equals("Miss")) me.miss++;
 			else me.good++;
 			me.score += score;
+			if (judge.equals("Perfect") || judge.equals("Great") || judge.equals("Good")) {
+				me.personalCombo++;
+			} else {
+				me.personalCombo = 0;
+			}
+			me.personalScore += score * (1 + me.personalCombo / 10);
 		}
 
 		// 1) 팀 콤보 먼저 갱신
@@ -399,7 +407,8 @@ public class Room {
 			if (r == null) { // 5초 안에 안 보냄 → NOTE_JUDGE로 센 값 사용
 				r = new SongEndMsg(p.userId, p.perfect, p.good, p.miss, p.score);
 			}
-			results.add(r);
+			results.add(new SongEndMsg(p.userId, r.getPerfect(), r.getGood(), r.getMiss(),
+					r.getScore(), p.personalScore));
 			scoreSum += r.getScore();
 			noteCount += r.getPerfect() + r.getGood() + r.getMiss();
 		}

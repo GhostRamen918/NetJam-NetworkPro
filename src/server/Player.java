@@ -13,6 +13,7 @@ public class Player {
 
 	// 한 판 동안 NOTE_JUDGE로 서버가 직접 센 값 (SONG_END가 5초 안에 안 오면 이걸로 결과를 만든다)
 	int perfect, good, miss, score;
+	int personalCombo, personalScore;
 	SongEndMsg songEnd; // 받은 SONG_END (아직 안 왔으면 null)
 
 	ControlHandler control;

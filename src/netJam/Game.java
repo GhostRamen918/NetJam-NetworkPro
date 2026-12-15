@@ -9,7 +9,9 @@ import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -18,6 +20,8 @@ import javax.swing.ImageIcon;
 import netJam.NoteCharts.Direction;
 import netJam.NoteCharts.Instrument;
 import netJam.NoteCharts.Lane;
+import protocol.GameResultMsg;
+import protocol.SongEndMsg;
 
 public class Game extends Thread {
 	interface JudgementSender {
@@ -30,7 +34,7 @@ public class Game extends Thread {
 	private static final int KEY_PAD_HEIGHT = 40;
 	private static final AffineTransform LEFT_PLAYFIELD = new AffineTransform();
 	static {
-		// 판정에 쓰는 좌표를 공유하고, 기타와 베이스 화면을 그릴 때만 회전한다.
+		// 판정에 쓰는 좌표를 공유하고, 기타와 베이스 화면을 그릴 때만 회전(외부 참고)
 		LEFT_PLAYFIELD.translate(Main.SCREEN_WIDTH + ROUTE_TOP, -300);
 		LEFT_PLAYFIELD.rotate(Math.PI / 2);
 		LEFT_PLAYFIELD.scale(1, 1.65);
@@ -66,6 +70,12 @@ public class Game extends Thread {
 	// 점수
 	private int totalScore=0;
 	private int baseScoreTotal;
+	private int perfectCount;
+	private int goodCount;
+	private int missCount;
+	private GameResultMsg multiplayerResult;
+	private List<SongEndMsg> rankedResults = List.of();
+	private SongEndMsg localResult;
 	private int combo=0;
 	private int maxCombo=0;
 	
@@ -117,6 +127,23 @@ public class Game extends Thread {
 		drawCentered(g, "최고 콤보  " + grade.maxCombo, 532);
 	}
 
+	SongEndMsg createSongEnd(String userId) {
+		return new SongEndMsg(userId, perfectCount, goodCount, missCount, baseScoreTotal);
+	}
+
+	void setMultiplayerResult(GameResultMsg result, String localUserId) {
+		multiplayerResult = result;
+		rankedResults = new ArrayList<>(result.getResults());
+		rankedResults.sort(Comparator.comparingInt(SongEndMsg::getPersonalScore).reversed());
+		localResult = rankedResults.stream()
+				.filter(player -> localUserId.equals(player.getUserId()))
+				.findFirst().orElse(null);
+	}
+
+	boolean hasMultiplayerResult() {
+		return multiplayerResult != null;
+	}
+
 	private void drawMultiplayerResult(Graphics2D g, Grade grade) {
 		Color secondaryText = new Color(192, 200, 216);
 		//둥근 모서리 안꺠지게
@@ -139,12 +166,19 @@ public class Game extends Thread {
 		g.drawString("팀 랭크", 176, 368);
 		g.setColor(Color.WHITE);
 		g.setFont(new Font("Dialog", Font.BOLD, 34));
-		g.drawString("—", 176, 321);
-		g.drawString("—", 176, 409);
+		if (multiplayerResult == null) {
+			g.setFont(new Font("Dialog", Font.PLAIN, 18));
+			g.drawString("서버 결과를 기다리는 중…", 176, 321);
+			g.drawString("—", 176, 409);
+		} else {
+			g.drawString(Integer.toString(multiplayerResult.getTeamScore()), 176, 321);
+			g.drawString(multiplayerResult.getRank(), 176, 409);
+		}
 		g.setColor(secondaryText);
 		g.drawLine(176, 437, 426, 437);
 		g.setFont(new Font("Dialog", Font.PLAIN, 18));
-		g.drawString("내 점수  " + totalScore, 176, 474);
+		int personalScore = localResult == null ? totalScore : localResult.getPersonalScore();
+		g.drawString("내 점수  " + personalScore, 176, 474);
 		g.drawString("내 랭크  " + grade.rank + "   ·   최고 콤보  " + grade.maxCombo, 176, 512);
 
 		g.setColor(Color.WHITE);
@@ -155,20 +189,24 @@ public class Game extends Thread {
 		g.drawString("순위", 512, 320);
 		g.drawString("플레이어", 610, 320);
 		g.drawString("악기", 870, 320);
-		g.drawString("점수", 1034, 320);
+		g.drawString("개인 점수", 1015, 320);
 
 		int rowY = 335;
-		for (Map.Entry<String, String> participant : instrumentsByUser.entrySet()) {
+		int rank = 1;
+		for (int i = 0; i < rankedResults.size(); i++) {
+			SongEndMsg participant = rankedResults.get(i);
+			if (i > 0 && participant.getPersonalScore() < rankedResults.get(i - 1).getPersonalScore()) rank = i + 1;
+			String userId = participant.getUserId();
 			g.setColor(new Color(46, 55, 74));
 			g.fillRoundRect(502, rowY, 604, 42, 12, 12);
 			g.setColor(Color.WHITE);
-			g.drawString("—", 520, rowY + 27);
-			g.drawString(participant.getValue(), 870, rowY + 27);
-			g.drawString("—", 1040, rowY + 27);
+			g.drawString(Integer.toString(rank), 520, rowY + 27);
+			g.drawString(instrumentsByUser.getOrDefault(userId, "—"), 870, rowY + 27);
+			g.drawString(Integer.toString(participant.getPersonalScore()), 1040, rowY + 27);
 
 			Graphics2D nameGraphics = (Graphics2D) g.create();
 			nameGraphics.clipRect(610, rowY, 240, 42);
-			nameGraphics.drawString(participant.getKey(), 610, rowY + 27);
+			nameGraphics.drawString(userId, 610, rowY + 27);
 			nameGraphics.dispose();
 			rowY += 50;
 		}
@@ -204,6 +242,7 @@ public class Game extends Thread {
 		boolean movesLeft = instrument.direction == Direction.LEFT;
 		Graphics2D playfieldGraphics = (Graphics2D) g.create();
 		if (movesLeft) {
+			//방향 변경(외부 참고)
 			playfieldGraphics.transform(LEFT_PLAYFIELD);
 			playfieldGraphics.clipRect(0, ROUTE_TOP, Main.SCREEN_WIDTH, GAME_INFO_Y - ROUTE_TOP);
 		}
@@ -405,7 +444,14 @@ public class Game extends Thread {
 		baseScoreTotal += baseScore;
 		int multiplier = judgementSender == null ? 1 : 1 + combo / 10;
 		totalScore += baseScore * multiplier;
-		if (judgementSender != null) judgementSender.send(result, baseScore);
+		if (judgementSender != null) {
+			switch (result) {
+				case "Perfect": perfectCount++; break;
+				case "Miss": missCount++; break;
+				default: goodCount++;
+			}
+			judgementSender.send(result, baseScore);
+		}
 	}
 	
 	//<판정 이벤트 함수> - Note.java의 judge결과에 따라 이미지를 노출한다. 

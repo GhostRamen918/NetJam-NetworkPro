@@ -6,17 +6,25 @@ package protocol;
  * Great·Good·Early·Late는 good으로 센다.
  */
 public class SongEndMsg extends Msg {
+	private static final long serialVersionUID = -4771535951396286072L;
+
 	private int perfect;
 	private int good;
 	private int miss;
 	private int score; // 배율 없는 개인 점수 합
+	private final Integer personalScore; // 서버 결과에 포함되는 개인 콤보 적용 점수
 
 	public SongEndMsg(String userId, int perfect, int good, int miss, int score) {
+		this(userId, perfect, good, miss, score, null);
+	}
+
+	public SongEndMsg(String userId, int perfect, int good, int miss, int score, Integer personalScore) {
 		super(MsgType.SONG_END, userId);
 		this.perfect = perfect;
 		this.good = good;
 		this.miss = miss;
 		this.score = score;
+		this.personalScore = personalScore;
 	}
 
 	public int getPerfect() {
@@ -33,5 +41,9 @@ public class SongEndMsg extends Msg {
 
 	public int getScore() {
 		return score;
+	}
+
+	public int getPersonalScore() {
+		return personalScore == null ? score : personalScore;
 	}
 }
