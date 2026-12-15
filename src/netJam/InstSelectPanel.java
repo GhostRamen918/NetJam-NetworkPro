@@ -1,3 +1,4 @@
+// 악기 선택 공용 패널
 package netJam;
 
 import java.awt.BorderLayout;
