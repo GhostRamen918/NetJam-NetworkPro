@@ -1,6 +1,7 @@
 package server;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,12 +21,13 @@ import protocol.RoomStateMsg;
 import protocol.SongEndMsg;
 
 // 방 하나 (최대 4명)
+// 여러 소켓 스레드가 같은 방을 동시에 바꾸므로 방 상태를 다루는 메서드는 synchronized (외부 도움: synchronized)
 public class Room {
 
 	private int roomId;
 	private String title;
 	private String hostId;
-	// 방 상태 (서버 안에서만 씀, 오타 나면 컴파일 오류로 잡힘)
+	// 방 상태 (서버 안에서만 씀, 오타 나면 컴파일 오류로 잡힘) (외부 도움: enum)
 	private enum State { WAITING, LOADING, PLAYING }
 	private State state = State.WAITING;
 
@@ -36,9 +38,9 @@ public class Room {
 
 	private String songId = "0"; // 일단 하나의 노래로 진행
 	private String difficulty = "EASY";
-	private Map<String, Player> players = new LinkedHashMap<>(); // 유저 ID → 유저 (들어온 순서대로)
-	private Timer loadTimer;
-	private Timer endTimer; // SONG_END 5초 대기
+	private Map<String, Player> players = new LinkedHashMap<>(); // 유저 ID → 유저 (들어온 순서대로) (외부 도움: LinkedHashMap)
+	private Timer loadTimer; // 로딩 10초 제한 (외부 도움: java.util.Timer)
+	private Timer endTimer; // SONG_END 5초 대기 (외부 도움(AI): 종료 처리)
 	
 	private int teamCombo = 0;
 	private int maxCombo = 0; // 한 판 동안 가장 높았던 팀 콤보
@@ -102,7 +104,7 @@ public class Room {
 			teamCombo = 0;
 			teamScore = 0;
 			if (loadTimer != null) loadTimer.cancel();
-			if (endTimer != null) endTimer.cancel();
+			if (endTimer != null) endTimer.cancel(); // (외부 도움(AI): 종료 처리)
 			state = State.WAITING;
 		} else if (userId.equals(hostId)) {
 			hostId = players.keySet().iterator().next(); // 다음 사람에게 방장 위임
@@ -112,7 +114,7 @@ public class Room {
 		if (state == State.LOADING && !players.isEmpty()) {
 			abortGame("로딩 중에 " + userId + "님이 나가서 게임이 취소됐어요.");
 		} else if (state == State.PLAYING && allSongEnded()) {
-			finishGame(); // 나간 사람만 SONG_END를 안 보낸 상태였으면 바로 결과
+			finishGame(); // 나간 사람만 SONG_END를 안 보낸 상태였으면 바로 결과 (외부 도움(AI): 종료 처리)
 		} else {
 			sendRoomState();
 		}
@@ -165,7 +167,7 @@ public class Room {
 		return new RoomStateMsg(roomId, title, hostId, songId, difficulty, list); // 방이 1개라 번호는 1로 고정
 	}
 	
-	////// 인게임
+	// ===== 인게임 =====
 	// CONN|유저ID: 대기실에 있는 ID인지 확인
 	synchronized boolean connectGame(String userId, GameHandler g) {
 		Player p = players.get(userId);
@@ -210,7 +212,7 @@ public class Room {
 		}
 		server.log("게임 로드: 방 " + roomId + " " + instByUser);
 		
-		// 10초 안에 전원 LOAD_DONE이 안 오면 취소
+		// 10초 안에 전원 LOAD_DONE이 안 오면 취소 (외부 도움: java.util.Timer, TimerTask)
 		loadTimer = new Timer(true);
 		loadTimer.schedule(new TimerTask() {
 			@Override
@@ -249,6 +251,7 @@ public class Room {
 		teamCombo = 0;
 		maxCombo = 0; 
 		teamScore = 0;
+		// 개인 판정 개수 초기화 (외부 도움(AI): 종료 처리)
 		for (Player player : players.values()) {
 			player.perfect = 0;
 			player.good = 0;
@@ -306,7 +309,7 @@ public class Room {
 			return;
 		}
 
-		// 0) 개인 판정 개수 세기 (Great·Good·Early·Late는 good)
+		// 0) 개인 판정 개수 세기 (Great·Good·Early·Late는 good) (외부 도움(AI): 종료 처리)
 		Player me = players.get(userId);
 		if (me != null) {
 			if (judge.equals("Perfect")) me.perfect++;
@@ -340,9 +343,9 @@ public class Room {
 		server.log("[인게임] " + userId + " " + judge + " +" + score + " (팀콤보 " + teamCombo + ", x" + multiplier + ", 팀점수 " + teamScore + ")");
 	}
 
-	// ===== 게임 종료 =====
+	// ===== 게임 종료 (외부 도움(AI): SONG_END·GAME_RESULT 처리 전체) =====
 
-	// SONG_END: 전원 받으면 GAME_RESULT, 첫 SONG_END부터 5초 지나면 안 보낸 사람은 서버가 센 값으로 처리
+	// SONG_END: 전원 받으면 GAME_RESULT, 첫 SONG_END부터 5초 지나면 안 보낸 사람은 서버가 센 값으로 처리 (외부 도움(AI): 종료 처리 / java.util.Timer, TimerTask)
 	synchronized void songEnd(String userId, SongEndMsg m) {
 		if (state != State.PLAYING) {
 			server.log("종료 무시(게임 중 아님): " + userId + ", 방 " + roomId);
@@ -368,13 +371,14 @@ public class Room {
 		}
 	}
 
-	// 5초 대기가 끝났을 때 (타이머 스레드에서 불림)
+	// 5초 대기가 끝났을 때 (타이머 스레드에서 불림) (외부 도움(AI): 종료 처리)
 	synchronized void songEndTimeout() {
 		if (state != State.PLAYING) return; // 그 사이 전원 받아서 이미 끝났으면 아무것도 안 함
 		server.log("SONG_END 5초 초과: 방 " + roomId + ", 안 보낸 사람은 서버가 센 값으로 처리");
 		finishGame();
 	}
 
+	// 전원 SONG_END를 보냈는지 확인 (외부 도움(AI): 종료 처리)
 	private boolean allSongEnded() {
 		if (players.isEmpty()) return false;
 		for (Player p : players.values()) {
@@ -383,7 +387,7 @@ public class Room {
 		return true;
 	}
 
-	// 랭크 계산 후 전체에 GAME_RESULT, 대기실로 돌아가기
+	// 랭크 계산 후 전체에 GAME_RESULT, 대기실로 돌아가기 (외부 도움(AI): 종료 처리)
 	private void finishGame() {
 		if (endTimer != null) {
 			endTimer.cancel();
@@ -411,6 +415,18 @@ public class Room {
 		}
 		server.log("게임 결과: 방 " + roomId + " 랭크 " + rank + ", 팀점수 " + teamScore + ", 최고콤보 " + maxCombo);
 
+		// 방별 점수 순위에 기록 (총점 = 개인 점수 합 + 팀 점수) (외부 도움(AI): 순위 기능)
+		String names = "";
+		List<String> ids = new ArrayList<>();
+		for (SongEndMsg r : results) {
+			if (!names.isEmpty()) names += ", ";
+			names += r.getUserId() + "(" + r.getScore() + ")";
+			ids.add(r.getUserId());
+		}
+		Collections.sort(ids); // 들어온 순서가 달라도 같은 팀이면 같은 값이 되도록
+		String teamKey = String.join(",", ids); // 예: "kim,seo"
+		server.addRecord(teamKey, roomId, title, names, scoreSum, teamScore);
+
 		// 대기실 복귀: 다시 준비부터
 		for (Player p : players.values()) {
 			p.ready = false;
@@ -420,7 +436,7 @@ public class Room {
 		sendRoomState();
 	}
 
-	// 클라이언트 Grade와 같은 기준: 노트당 평균 40점 이상 S, 30 A, 24 B, 16 C, 나머지 D
+	// 클라이언트 Grade와 같은 기준: 노트당 평균 40점 이상 S, 30 A, 24 B, 16 C, 나머지 D (외부 도움(AI): 종료 처리)
 	private static String calculateRank(int scoreSum, int noteCount) {
 		if (noteCount == 0) return "D";
 		if (scoreSum >= noteCount * 40) return "S";
