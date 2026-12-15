@@ -158,7 +158,7 @@ public class GameServer {
 		return new RoomListMsg(list);
 	}
 
-	// ===== 방별 점수 순위 (외부 도움(AI): 순위 기능) =====
+	// ===== 방별 점수 순위 =====
 	// 한 팀의 최고 기록: 총점 = 개인 점수 합 + 팀 점수
 	private static class ScoreRecord {
 		String teamKey; // 같은 팀 구분용: 참가자 ID를 정렬해서 이은 것 (예: "kim,seo")
@@ -180,7 +180,7 @@ public class GameServer {
 		}
 	}
 
-	// 끝난 판의 점수를 팀별 최고 기록으로 남기고 순위를 다시 매겨 화면에 표시 (외부 도움(AI): 순위 기능 / synchronized 블록, 람다)
+	// 끝난 판의 점수를 팀별 최고 기록으로 남기고 순위를 다시 매겨 화면에 표시 (외부 도움: synchronized 블록, 람다)
 	// 같은 팀(참가자 ID가 모두 같음)은 한 줄만: 새 총점이 더 높을 때만 바꾼다
 	// Room의 synchronized 메서드 안에서 불리므로 서버(this) 대신 records로 잠근다 (서로 잠금을 기다리며 멈추는 것 방지)
 	public void addRecord(String teamKey, int roomId, String title, String players, int personalSum, int teamScore) {
