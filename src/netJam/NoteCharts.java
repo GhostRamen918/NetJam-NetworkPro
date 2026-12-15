@@ -7,6 +7,7 @@ import java.util.List;
 public final class NoteCharts {
 	static final String MIGHTY_LOVE_MUSIC = "Joakim Karud - Mighty Love.mp3";
 
+// 악기 별 플레이 설정
 	public enum Instrument {
 		DRUM(Direction.DOWN, 580, List.of(
 			new Lane("S", KeyEvent.VK_S, 228, 1, "drumSmall1.mp3"),
