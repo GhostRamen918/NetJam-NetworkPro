@@ -166,6 +166,7 @@ public final class NoteCharts {
 		return energyPracticeChart("S", "D", "F", "G", "H", "J", "K", "L", "K", "J", "H", "G", "F", "D", "S");
 	}
 
+	//채보 생성 메서드
 	private static Beat[] energyPracticeChart(String... notes) {
 		int start = 3000 - Main.REACH_TIME * 1000;
 		int gap = 600;

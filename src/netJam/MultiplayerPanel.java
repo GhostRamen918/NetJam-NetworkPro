@@ -205,6 +205,7 @@ final class MultiplayerPanel extends JPanel {
 		receiver.start();
 	}
 
+	//멀티 대기방 내 일반 Msg클래스 통신
 	private void receiveResponses(Socket socket, String address, Msg request) {
 		try (socket) {
 			socket.connect(new InetSocketAddress(address, GameServer.CONTROL_PORT), REQUEST_TIMEOUT_MS);
@@ -266,6 +267,7 @@ final class MultiplayerPanel extends JPanel {
 		}
 	}
 
+	//게임 시작 전 준비
 	private void beginGameLoading(String address, String userId, GameLoadMsg load) {
 		if (gameConnection != null) return;
 		Socket socket = new Socket();
@@ -281,6 +283,7 @@ final class MultiplayerPanel extends JPanel {
 		noteReceiver.start();
 	}
 
+	//게임 중 노트 판정 문자열로 통신
 	private void runGameConnection(Socket socket, String address, String userId, GameLoadMsg load) {
 		try (socket) {
 			socket.connect(new InetSocketAddress(address, GameServer.GAME_PORT), REQUEST_TIMEOUT_MS);
