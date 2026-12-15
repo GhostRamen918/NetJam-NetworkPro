@@ -24,6 +24,7 @@ import protocol.GameResultMsg;
 import protocol.SongEndMsg;
 
 public class Game extends Thread {
+// 멀티플레이 판정 전송용
 	interface JudgementSender {
 		void send(String judgement, int baseScore);
 	}
