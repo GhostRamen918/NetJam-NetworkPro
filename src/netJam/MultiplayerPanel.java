@@ -319,6 +319,7 @@ final class MultiplayerPanel extends JPanel {
 					loadedGame.close();
 					return;
 				}
+// 노트 판정을 전용 송신 스레드 하나에서 요청 순서대로 서버에 전송(AI 도움)
 				noteSender = Executors.newSingleThreadExecutor(task -> {
 					Thread thread = new Thread(task, "note-sender");
 					return thread;
