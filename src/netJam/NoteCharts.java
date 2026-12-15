@@ -97,18 +97,13 @@ public final class NoteCharts {
 	// 같은 곡이라도 난이도와 악기 조합마다 별도의 악보를 등록할 수 있음
 	private static final Beat[] MIGHTY_LOVE_DRUM_EASY = mightyLoveEasy();
 	private static final Chart[] CHARTS = {
-		new Chart("Bensound - Energy.mp3", "Easy", Instrument.DRUM, singleNote()),
-		new Chart("Bensound - Energy.mp3", "Hard", Instrument.DRUM, singleNote()),
 		new Chart("Bensound - Energy.mp3", "Easy", Instrument.BASS, energyBassEasy()),
 		new Chart("Bensound - Energy.mp3", "Easy", Instrument.GUITAR, energyGuitarEasy()),
 		new Chart("Bensound - Energy.mp3", "Easy", Instrument.KEYBOARD, energyKeyboardEasy()),
-		new Chart("Joakim Karud - Wild Flower.mp3", "Easy", Instrument.DRUM, singleNote()),
-		new Chart("Joakim Karud - Wild Flower.mp3", "Hard", Instrument.DRUM, singleNote()),
 		new Chart(MIGHTY_LOVE_MUSIC, "Easy", Instrument.DRUM, MIGHTY_LOVE_DRUM_EASY),
 		new Chart(MIGHTY_LOVE_MUSIC, "Easy", Instrument.BASS, mightyLovePracticeChart(Instrument.BASS)),
 		new Chart(MIGHTY_LOVE_MUSIC, "Easy", Instrument.GUITAR, mightyLovePracticeChart(Instrument.GUITAR)),
 		new Chart(MIGHTY_LOVE_MUSIC, "Easy", Instrument.KEYBOARD, mightyLovePracticeChart(Instrument.KEYBOARD)),
-		new Chart(MIGHTY_LOVE_MUSIC, "Hard", Instrument.DRUM, singleNote())
 	};
 
 	private NoteCharts() {}
@@ -129,11 +124,6 @@ public final class NoteCharts {
 			}
 		}
 		return null;
-	}
-
-	private static Beat[] singleNote() {
-		int startTime = 1000 - Main.REACH_TIME * 1000;
-		return new Beat[] { new Beat(startTime, "Space") };
 	}
 
 	private static Beat[] energyBassEasy() {
