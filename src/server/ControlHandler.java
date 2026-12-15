@@ -12,6 +12,7 @@ import protocol.ReadyMsg;
 import protocol.RoomCreateMsg;
 import protocol.RoomJoinMsg;
 import protocol.SelectInstMsg;
+import protocol.SongEndMsg;
 
 // 제어 소켓 - 클라이언트 한 명당 하나 (객체 스트림)
 public class ControlHandler implements Runnable {
@@ -109,6 +110,9 @@ public class ControlHandler implements Runnable {
 			break;
 		case MsgType.LOAD_DONE:
 			if (room != null) room.loadDone(userId);
+			break;
+		case MsgType.SONG_END:
+			if (room != null) room.songEnd(userId, (SongEndMsg) msg);
 			break;
 
 		default:
