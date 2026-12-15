@@ -123,7 +123,7 @@ public class ControlHandler implements Runnable {
 	// 방에서 나가기 (마지막 사람이면 방 삭제)
 	private void leaveRoom() {
 		if (room == null) return;
-		server.leaveRoom(room, userId); // 나가기 + 빈 방 삭제를 서버에서 한 번에
+		server.leaveRoom(room, userId, room.getRoomId()); // 나가기 + 빈 방 삭제를 서버에서 한 번에
 		room = null;
 		userId = null;
 	}
