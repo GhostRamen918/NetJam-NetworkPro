@@ -202,7 +202,6 @@ final class MultiplayerPanel extends JPanel {
 				receiveResponses(socket, address, request);
 			}
 		});
-		receiver.setDaemon(true);
 		receiver.start();
 	}
 
@@ -288,7 +287,6 @@ final class MultiplayerPanel extends JPanel {
 		updateLobbyButtons();
 
 		Thread noteReceiver = new Thread(() -> runGameConnection(socket, address, userId, load), "note-receiver");
-		noteReceiver.setDaemon(true);
 		noteReceiver.start();
 	}
 
@@ -316,7 +314,6 @@ final class MultiplayerPanel extends JPanel {
 				}
 				noteSender = Executors.newSingleThreadExecutor(task -> {
 					Thread thread = new Thread(task, "note-sender");
-					thread.setDaemon(true);
 					return thread;
 				});
 				preparedGame = loadedGame;
@@ -495,7 +492,6 @@ final class MultiplayerPanel extends JPanel {
 				reportFailure(socket, "서버에 요청을 보내지 못했어요.");
 			}
 		});
-		sender.setDaemon(true);
 		sender.start();
 	}
 
