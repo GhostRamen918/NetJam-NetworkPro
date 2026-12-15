@@ -45,6 +45,7 @@ public class Note extends Thread {
 		}
 	}
 
+	// 노트를 이동시키고 판정선을 일정 거리 넘으면 Miss로 처리한다.
 	public synchronized void drop() {
 		if (!proceeded) return;
 		y += Main.NOTE_SPEED;
@@ -78,6 +79,7 @@ public class Note extends Thread {
 		}
 	}
 
+	// 판정선과 노트 사이의 거리로 판정을 결정하고 유효한 판정이면 노트를 종료한다.
 	public synchronized String judge() {
 		if (!proceeded) return "None";
 		int distance = distancePastJudgementLine();

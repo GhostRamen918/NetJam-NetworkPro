@@ -82,6 +82,7 @@ public class Game extends Thread {
 	private final ArrayList<Note> noteList = new ArrayList<>();
 	private volatile boolean allNotesSpawned;
 
+	// 처리가 끝난 노트를 제거하고 판정선을 지나친 노트는 Miss로 반영한다.
 	void update() {
 		synchronized (noteList) {
 			var notes = noteList.iterator();
@@ -95,6 +96,7 @@ public class Game extends Thread {
 		}
 	}
 
+	// 채보의 모든 노트를 생성했고 남은 노트도 없는지 확인한다.
 	public boolean hasFinishedNotes() {
 		// 다른 스레드가 같이 쓰고 있어서 안전하게 쓰기 위해
 		synchronized (noteList) {
@@ -102,6 +104,7 @@ public class Game extends Thread {
 		}
 	}
 
+	// 플레이 모드에 맞춰 싱글 또는 멀티 결과 화면을 그린다.
 	public void drawResult(Graphics2D g) {
 		Grade grade = new Grade(baseScoreTotal, maxCombo, beats.length);
 		//g.setColor(Color.BLACK);
@@ -127,10 +130,12 @@ public class Game extends Thread {
 		drawCentered(g, "최고 콤보  " + grade.maxCombo, 532);
 	}
 
+	// 개인 판정 횟수와 배율 적용 전 점수로 종료 메시지를 만든다.
 	SongEndMsg createSongEnd(String userId) {
 		return new SongEndMsg(userId, perfectCount, goodCount, missCount, baseScoreTotal);
 	}
 
+	// 서버 결과를 개인 점수순으로 정렬하고 내 결과를 따로 찾는다.
 	void setMultiplayerResult(GameResultMsg result, String localUserId) {
 		multiplayerResult = result;
 		rankedResults = new ArrayList<>(result.getResults());
@@ -355,6 +360,7 @@ public class Game extends Thread {
 		}
 	}
 
+	// 누른 키에 해당하는 노트를 판정하고 악기 효과음이 있으면 재생한다.
 	public void keyPressed(int keyCode) {
 		for (int i = 0; i < instrument.lanes.size(); i++) {
 			Lane lane = instrument.lanes.get(i);
@@ -435,6 +441,7 @@ public class Game extends Thread {
 		}
 	}
 
+	// 판정을 점수와 콤보에 반영하고 멀티플레이에서는 기본 점수를 서버에 전송한다.
 	private void applyJudgement(String result) {
 		if ("None".equals(result)) return;
 

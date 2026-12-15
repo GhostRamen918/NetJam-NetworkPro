@@ -185,6 +185,7 @@ final class MultiplayerPanel extends JPanel {
 		return true;
 	}
 
+	// 방 생성·입장·목록 조회 요청을 별도 스레드에서 보낸다.
 	private void sendRequest(Msg request) {
 		if (connection != null) return;
 		String address = serverAddressTextField.getText().trim();
@@ -383,6 +384,7 @@ final class MultiplayerPanel extends JPanel {
 		noteSender.shutdown();
 	}
 
+	// 서버가 보낸 시작 시각까지 남은 시간으로 타이머를 설정한다.
 	private void scheduleGameStart(long startTime) {
 		Socket socket = gameConnection;
 		if (socket == null || socket.isClosed() || preparedGame == null || startTimer != null) return;
@@ -590,6 +592,7 @@ final class MultiplayerPanel extends JPanel {
 		return panel;
 	}
 
+	// 서버의 방 상태를 화면에 반영하고 방장이 게임을 시작할 수 있는지 확인한다.
 	private void showLobby(RoomStateMsg room, String userId) {
 		int capacity = GameServer.MAX_PLAYERS;
 		int participantsCount = room.getPlayers().size();

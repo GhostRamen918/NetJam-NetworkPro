@@ -457,6 +457,7 @@ public class NetJam extends JFrame {
 		// 버튼은 패널이 알아서 그리고, 반복해서 다시 그리는 건 Timer가 담당
 	}
 	
+	// 노트가 모두 처리되면 페이드아웃을 거쳐 결과 화면으로 전환한다.
 	private void updateGameScreen() {
 		if (state == GameState.PLAYING) {
 			game.update();
@@ -493,6 +494,7 @@ public class NetJam extends JFrame {
 		updateDifficultyButtons(nowSelected);
 	}
 
+	// 선택한 곡과 악기의 채보가 있는 난이도 버튼만 활성화한다.
 	private void updateDifficultyButtons(int trackIndex) {
 		String musicFile = trackList.get(trackIndex).getGameMusic();
 		Instrument instrument = instrumentPanel.getSelectedInstrument();
@@ -540,6 +542,7 @@ public class NetJam extends JFrame {
 		beginGame(new Game(track.getTitleName(), difficulty, track.getGameMusic(), instrument), gameImage);
 	}
 
+	// 서버가 지정한 곡·악기·난이도로 게임과 음악을 미리 불러온다.
 	Game prepareMultiplayerGame(GameLoadMsg load, String userId, Game.JudgementSender judgementSender) {
 		String musicFile;
 		Track currentTrack;
@@ -571,6 +574,7 @@ public class NetJam extends JFrame {
 		beginGame(preparedGame, mightyLoveGameImage);
 	}
 
+	// 플레이 화면으로 전환하고 게임 스레드를 시작한 뒤 키보드 포커스를 가져온다.
 	private void beginGame(Game preparedGame, Image gameImage) {
 		background = gameImage;
 		backButton.setVisible(!multiplayerGame);
@@ -605,6 +609,7 @@ public class NetJam extends JFrame {
 		fadeOpacity = 0;
 	}
 
+	// 게임 화면을 정리하고 멀티플레이 대기실로 돌아간다.
 	void returnToMultiplayer() {
 		clearGame();
 		multiplayerGame = false;
@@ -614,6 +619,7 @@ public class NetJam extends JFrame {
 		multiplayerPanel.setVisible(true);
 	}
 
+	// 서버에서 받은 팀 결과를 저장하고 결과 화면에 대기실 복귀 버튼을 표시한다.
 	void showMultiplayerResult(GameResultMsg result, String localUserId) {
 		if (!multiplayerGame) return;
 		Game resultGame = state == GameState.PLAYING ? game : completedGame;
