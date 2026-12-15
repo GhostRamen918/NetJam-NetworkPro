@@ -42,8 +42,8 @@ public class Game extends Thread {
 	private final JudgementSender judgementSender;
 	private final Map<String, String> instrumentsByUser;
 	private final Map<String, Long> missFlashUntil = new HashMap<>();
-	// Thread : 하나의 프로그램 안에서 실행되는 작은 프로그램.
-	// 즉, 전반적인 게임 틀 안에서 하나의 게임이 하나의 단위로써 동작 ==> Thread 이용 
+
+	// 전반적인 게임 틀 안에서 하나의 게임이 하나의 스레드로 동작
 	// 2. note 경로 구분선 이미지 
 	private Image noteRouteLineImage = new ImageIcon(Main.class.getResource("images/noteRouteLine.png")).getImage();
 	// 3. 게임정보 및 4. 판정선 이미지
@@ -96,7 +96,7 @@ public class Game extends Thread {
 		}
 	}
 
-	// 채보의 모든 노트를 생성했고 남은 노트도 없는지 확인한다.
+	// 채보의 모든 노트를 생성했고 남은 노트도 없는지 확인
 	public boolean hasFinishedNotes() {
 		// 다른 스레드가 같이 쓰고 있어서 안전하게 쓰기 위해
 		synchronized (noteList) {
@@ -104,7 +104,7 @@ public class Game extends Thread {
 		}
 	}
 
-	// 플레이 모드에 맞춰 싱글 또는 멀티 결과 화면을 그린다.
+	// 플레이 모드에 맞춰 싱글 또는 멀티 결과 화면 그림
 	public void drawResult(Graphics2D g) {
 		Grade grade = new Grade(baseScoreTotal, maxCombo, beats.length);
 		//g.setColor(Color.BLACK);
@@ -130,12 +130,12 @@ public class Game extends Thread {
 		drawCentered(g, "최고 콤보  " + grade.maxCombo, 532);
 	}
 
-	// 개인 판정 횟수와 배율 적용 전 점수로 종료 메시지를 만든다.
+	// 개인 판정 횟수와 배율 적용 전 점수로 종료 메시지 생성
 	SongEndMsg createSongEnd(String userId) {
 		return new SongEndMsg(userId, perfectCount, goodCount, missCount, baseScoreTotal);
 	}
 
-	// 서버 결과를 개인 점수순으로 정렬하고 내 결과를 따로 찾는다.
+	// 서버 결과를 개인 점수순으로 정렬하고 내 결과를 따로 찾음
 	void setMultiplayerResult(GameResultMsg result, String localUserId) {
 		multiplayerResult = result;
 		rankedResults = new ArrayList<>(result.getResults());
@@ -304,6 +304,7 @@ public class Game extends Thread {
 		}
 	}
 
+// 게임 내 팀원 판정 중계 화면
 	private void drawParticipants(Graphics2D g) {
 		if (instrumentsByUser.isEmpty()) return;
 
@@ -360,7 +361,7 @@ public class Game extends Thread {
 		}
 	}
 
-	// 누른 키에 해당하는 노트를 판정하고 악기 효과음이 있으면 재생한다.
+	// 누른 키에 해당하는 노트를 판정하고 악기 효과음이 있으면 재생
 	public void keyPressed(int keyCode) {
 		for (int i = 0; i < instrument.lanes.size(); i++) {
 			Lane lane = instrument.lanes.get(i);
@@ -383,7 +384,7 @@ public class Game extends Thread {
 			}
 		}
 	}
-	// <run 함수> Game 클래스에서 만든 instance 변수는 run 메소드 안에 있는 내용을 실행한다. 
+
 	@Override
 	public void run() {
 		dropNotes();
@@ -441,7 +442,7 @@ public class Game extends Thread {
 		}
 	}
 
-	// 판정을 점수와 콤보에 반영하고 멀티플레이에서는 기본 점수를 서버에 전송한다.
+	// 판정을 점수와 콤보에 반영하고 멀티플레이에서는 기본 점수를 서버에 전송
 	private void applyJudgement(String result) {
 		if ("None".equals(result)) return;
 
