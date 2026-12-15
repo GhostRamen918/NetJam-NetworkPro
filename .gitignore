@@ -17,6 +17,9 @@ out/
 # ===== 맥 자동 생성 파일 =====
 .DS_Store
 
+# ===== 수업자료 (강의 PDF, 개인 참고용) =====
+수업자료/
+
 # Created by https://www.toptal.com/developers/gitignore/api/java
 # Edit at https://www.toptal.com/developers/gitignore?templates=java
 
