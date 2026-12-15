@@ -96,7 +96,7 @@ public class ServerFrame extends JFrame {
 		rankingLabel.setBounds(15, 475, 595, 20);
 		contentPane.add(rankingLabel);
 
-		// 방별 점수 순위 표, 갱신은 showRanking()에서 (외부 도움(AI): 순위 기능 / JTable, DefaultTableModel, JScrollPane)
+		// 방별 점수 순위 표, 갱신은 showRanking()에서 (외부 도움: JTable, DefaultTableModel, JScrollPane)
 		rankingModel = new DefaultTableModel(new Object[][] {}, new String[] { "순위", "방", "참가자(개인점수)", "개인 합", "팀 점수", "총점" });
 		JTable rankingTable = new JTable(rankingModel);
 		JScrollPane rankingScroll = new JScrollPane(rankingTable);

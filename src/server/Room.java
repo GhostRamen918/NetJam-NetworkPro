@@ -6,8 +6,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Timer;
-import java.util.TimerTask;
 
 import protocol.ErrorMsg;
 import protocol.GameLoadMsg;
@@ -39,8 +37,8 @@ public class Room {
 	private String songId = "0"; // 일단 하나의 노래로 진행
 	private String difficulty = "EASY";
 	private Map<String, Player> players = new LinkedHashMap<>(); // 유저 ID → 유저 (들어온 순서대로) (외부 도움: LinkedHashMap)
-	private Timer loadTimer; // 로딩 10초 제한 (외부 도움: java.util.Timer)
-	private Timer endTimer; // SONG_END 5초 대기 (외부 도움(AI): 종료 처리)
+	private Thread loadTimer; // 로딩 10초 제한용 스레드 (10초 자고 일어나서 확인)
+	private Thread endTimer;  // SONG_END 5초 대기용 스레드
 	
 	private int teamCombo = 0;
 	private int maxCombo = 0; // 한 판 동안 가장 높았던 팀 콤보
@@ -103,8 +101,8 @@ public class Room {
 			hostId = null;
 			teamCombo = 0;
 			teamScore = 0;
-			if (loadTimer != null) loadTimer.cancel();
-			if (endTimer != null) endTimer.cancel(); // (외부 도움(AI): 종료 처리)
+			if (loadTimer != null) loadTimer.interrupt(); // 자고 있는 타이머 스레드 깨워서 끝내기
+			if (endTimer != null) endTimer.interrupt();
 			state = State.WAITING;
 		} else if (userId.equals(hostId)) {
 			hostId = players.keySet().iterator().next(); // 다음 사람에게 방장 위임
@@ -114,7 +112,7 @@ public class Room {
 		if (state == State.LOADING && !players.isEmpty()) {
 			abortGame("로딩 중에 " + userId + "님이 나가서 게임이 취소됐어요.");
 		} else if (state == State.PLAYING && allSongEnded()) {
-			finishGame(); // 나간 사람만 SONG_END를 안 보낸 상태였으면 바로 결과 (외부 도움(AI): 종료 처리)
+			finishGame(); // 나간 사람만 SONG_END를 안 보낸 상태였으면 바로 결과
 		} else {
 			sendRoomState();
 		}
@@ -212,14 +210,17 @@ public class Room {
 		}
 		server.log("게임 로드: 방 " + roomId + " " + instByUser);
 		
-		// 10초 안에 전원 LOAD_DONE이 안 오면 취소 (외부 도움: java.util.Timer, TimerTask)
-		loadTimer = new Timer(true);
-		loadTimer.schedule(new TimerTask() {
-			@Override
-			public void run() {
+		// 10초 안에 전원 LOAD_DONE이 안 오면 취소 (외부 도움: 람다)
+		// 스레드를 하나 만들어 10초 동안 sleep 했다가 확인한다
+		loadTimer = new Thread(() -> {
+			try {
+				Thread.sleep(LOAD_TIMEOUT_MS);
 				loadTimeout(); // 10초 뒤에 실행됨
+			} catch (InterruptedException e) {
+				// 10초 전에 취소됨(interrupt) → 아무것도 안 함
 			}
-		}, LOAD_TIMEOUT_MS);
+		});
+		loadTimer.start();
 		
 	}
 	// 로드 완료 받는 함수 
@@ -245,13 +246,13 @@ public class Room {
 			// 아직 안 끝난 사람 있음 → 더 기다림
 		}
 		
-		if (loadTimer != null) loadTimer.cancel();
+		if (loadTimer != null) loadTimer.interrupt(); // 전원 로드 완료 → 10초 타이머 취소
 		
 		state = State.PLAYING;
 		teamCombo = 0;
 		maxCombo = 0; 
 		teamScore = 0;
-		// 개인 판정 개수 초기화 (외부 도움(AI): 종료 처리)
+		// 개인 판정 개수 초기화
 		for (Player player : players.values()) {
 			player.perfect = 0;
 			player.good = 0;
@@ -272,7 +273,7 @@ public class Room {
 	
 	// 방 로드 중에 오류 나면 사용하는 코드 
 	private void abortGame(String reason) {
-		if (loadTimer != null) loadTimer.cancel();
+		if (loadTimer != null) loadTimer.interrupt();
 		state = State.WAITING;
 		
 		for (Player p : players.values()) {
@@ -311,7 +312,7 @@ public class Room {
 			return;
 		}
 
-		// 0) 개인 판정 개수 세기 (Great·Good·Early·Late는 good) (외부 도움(AI): 종료 처리)
+		// 0) 개인 판정 개수 세기 (Great·Good·Early·Late는 good)
 		Player me = players.get(userId);
 		if (me != null) {
 			if (judge.equals("Perfect")) me.perfect++;
@@ -351,9 +352,9 @@ public class Room {
 		server.log("[인게임] " + userId + " " + judge + " +" + score + " (팀콤보 " + teamCombo + ", x" + multiplier + ", 팀점수 " + teamScore + ")");
 	}
 
-	// ===== 게임 종료 (외부 도움(AI): SONG_END·GAME_RESULT 처리 전체) =====
+	// ===== 게임 종료 =====
 
-	// SONG_END: 전원 받으면 GAME_RESULT, 첫 SONG_END부터 5초 지나면 안 보낸 사람은 서버가 센 값으로 처리 (외부 도움(AI): 종료 처리 / java.util.Timer, TimerTask)
+	// SONG_END: 전원 받으면 GAME_RESULT, 첫 SONG_END부터 5초 지나면 안 보낸 사람은 서버가 센 값으로 처리
 	synchronized void songEnd(String userId, SongEndMsg m) {
 		if (state != State.PLAYING) {
 			server.log("종료 무시(게임 중 아님): " + userId + ", 방 " + roomId);
@@ -368,25 +369,28 @@ public class Room {
 			finishGame();
 			return;
 		}
-		if (endTimer == null) { // 첫 SONG_END일 때만 5초 타이머 시작
-			endTimer = new Timer(true);
-			endTimer.schedule(new TimerTask() {
-				@Override
-				public void run() {
+		if (endTimer == null) { // 첫 SONG_END일 때만 5초 타이머 시작 (외부 도움: 람다)
+			endTimer = new Thread(() -> {
+				try {
+					Thread.sleep(SONG_END_WAIT_MS);
 					songEndTimeout(); // 5초 뒤에 실행됨
+				} catch (InterruptedException e) {
+					// 5초 전에 전원 받아서 취소됨 → 아무것도 안 함
 				}
-			}, SONG_END_WAIT_MS);
+			});
+			endTimer.start();
 		}
 	}
 
-	// 5초 대기가 끝났을 때 (타이머 스레드에서 불림) (외부 도움(AI): 종료 처리)
+	// 5초 대기가 끝났을 때 (타이머 스레드에서 불림)
 	synchronized void songEndTimeout() {
-		if (state != State.PLAYING) return; // 그 사이 전원 받아서 이미 끝났으면 아무것도 안 함
+		// 그 사이 이미 끝났거나, 지금 판의 타이머가 아니면(지난 판 타이머) 아무것도 안 함
+		if (state != State.PLAYING || Thread.currentThread() != endTimer) return;
 		server.log("SONG_END 5초 초과: 방 " + roomId + ", 안 보낸 사람은 서버가 센 값으로 처리");
 		finishGame();
 	}
 
-	// 전원 SONG_END를 보냈는지 확인 (외부 도움(AI): 종료 처리)
+	// 전원 SONG_END를 보냈는지 확인
 	private boolean allSongEnded() {
 		if (players.isEmpty()) return false;
 		for (Player p : players.values()) {
@@ -395,10 +399,10 @@ public class Room {
 		return true;
 	}
 
-	// 랭크 계산 후 전체에 GAME_RESULT, 대기실로 돌아가기 (외부 도움(AI): 종료 처리)
+	// 랭크 계산 후 전체에 GAME_RESULT, 대기실로 돌아가기
 	private void finishGame() {
 		if (endTimer != null) {
-			endTimer.cancel();
+			endTimer.interrupt(); // 5초 타이머 취소
 			endTimer = null;
 		}
 		state = State.WAITING;
@@ -424,7 +428,7 @@ public class Room {
 		}
 		server.log("게임 결과: 방 " + roomId + " 랭크 " + rank + ", 팀점수 " + teamScore + ", 최고콤보 " + maxCombo);
 
-		// 방별 점수 순위에 기록 (총점 = 개인 점수 합 + 팀 점수) (외부 도움(AI): 순위 기능)
+		// 방별 점수 순위에 기록 (총점 = 개인 점수 합 + 팀 점수)
 		String names = "";
 		List<String> ids = new ArrayList<>();
 		for (SongEndMsg r : results) {
@@ -445,7 +449,7 @@ public class Room {
 		sendRoomState();
 	}
 
-	// 클라이언트 Grade와 같은 기준: 노트당 평균 40점 이상 S, 30 A, 24 B, 16 C, 나머지 D (외부 도움(AI): 종료 처리)
+	// 노트당 평균 40점 이상 S, 30 A, 24 B, 16 C, 나머지 D
 	private static String calculateRank(int scoreSum, int noteCount) {
 		if (noteCount == 0) return "D";
 		if (scoreSum >= noteCount * 40) return "S";
@@ -497,7 +501,8 @@ public class Room {
 	}
 	// 로딩 10초 제한이 지났을 때 (타이머 스레드에서 불림)
 	synchronized void loadTimeout() {
-		if (state != State.LOADING) return; // 그 사이 전원 완료됐거나 이미 취소됐으면 아무것도 안 함
+		// 그 사이 전원 완료됐거나 취소됐으면, 또는 지금 판의 타이머가 아니면(지난 판 타이머) 아무것도 안 함
+		if (state != State.LOADING || Thread.currentThread() != loadTimer) return;
 		abortGame("로딩 시간이 초과돼서 게임이 취소됐어요.");
 	}
 
