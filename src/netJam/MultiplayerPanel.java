@@ -243,25 +243,30 @@ final class MultiplayerPanel extends JPanel {
 				Msg message = (Msg) input.readObject();
 				if (message instanceof RoomStateMsg) {
 					socket.setSoTimeout(0);
+//스윙 이벤트 처리 스레드에 예약(AI 도움)
 					SwingUtilities.invokeLater(() -> {
 						if (connection != socket) return;
 						lobbyOutput = output;
 						showLobby((RoomStateMsg) message, request.getUserId());
 					});
 				} else if (message instanceof ErrorMsg) {
+//스윙 이벤트 처리 스레드에 예약(AI 도움)
 					SwingUtilities.invokeLater(() -> {
 						if (connection == socket) showLobbyError((ErrorMsg) message);
 					});
 				} else if (message instanceof GameLoadMsg) {
+//스윙 이벤트 처리 스레드에 예약(AI 도움)
 					SwingUtilities.invokeLater(() -> {
 						if (connection == socket) beginGameLoading(address, request.getUserId(), (GameLoadMsg) message);
 					});
 				} else if (message instanceof PlaySyncMsg) {
 					long startTime = ((PlaySyncMsg) message).getTargetTime();
+//스윙 이벤트 처리 스레드에 예약(AI 도움)
 					SwingUtilities.invokeLater(() -> {
 						if (connection == socket) scheduleGameStart(startTime);
 					});
 				} else if (message instanceof GameResultMsg) {
+//스윙 이벤트 처리 스레드에 예약(AI 도움)
 					SwingUtilities.invokeLater(() -> {
 						if (connection != socket || gameConnection == null) return;
 						closeGameConnection();
