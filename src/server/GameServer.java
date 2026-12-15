@@ -50,7 +50,7 @@ public class GameServer {
 		log("서버 시작 (제어 " + CONTROL_PORT + ", 인게임 " + GAME_PORT + ")");
 		log("서버 IP: " + getLocalIp() + " (클라이언트 서버 주소 칸·server.txt에 이 값을 넣기)");
 
-		// 제어 소켓 접속 받기 (외부 도움: 람다)
+		// 제어 소켓 접속 받기
 		new Thread(() -> {
 			while (running) {
 				try {
@@ -63,7 +63,7 @@ public class GameServer {
 			}
 		}).start();
 
-		// 인게임 소켓 접속 받기 (외부 도움: 람다)
+		// 인게임 소켓 접속 받기
 		new Thread(() -> {
 			while (running) {
 				try {
@@ -180,7 +180,7 @@ public class GameServer {
 		}
 	}
 
-	// 끝난 판의 점수를 팀별 최고 기록으로 남기고 순위를 다시 매겨 화면에 표시 (외부 도움: synchronized 블록, 람다)
+	// 끝난 판의 점수를 팀별 최고 기록으로 남기고 순위를 다시 매겨 화면에 표시 (외부 도움: synchronized 블록)
 	// 같은 팀(참가자 ID가 모두 같음)은 한 줄만: 새 총점이 더 높을 때만 바꾼다
 	// Room의 synchronized 메서드 안에서 불리므로 서버(this) 대신 records로 잠근다 (서로 잠금을 기다리며 멈추는 것 방지)
 	public void addRecord(String teamKey, int roomId, String title, String players, int personalSum, int teamScore) {

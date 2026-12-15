@@ -131,7 +131,7 @@ public class ServerFrame extends JFrame {
 		statusLabel.setText("중지됨 (포트 " + GameServer.CONTROL_PORT + " / " + GameServer.GAME_PORT + ")");
 	}
 
-	// 로그 칸에 한 줄 추가, 화면 변경은 EDT에서 (외부 도움: invokeLater, 람다)
+	// 로그 칸에 한 줄 추가, 화면 변경은 EDT에서 (외부 도움: invokeLater)
 	public void addLog(String text) {
 		SwingUtilities.invokeLater(() -> {
 			logArea.append(text + "\n"); // 로그 칸 맨 끝에 붙이기
@@ -139,7 +139,7 @@ public class ServerFrame extends JFrame {
 		});
 	}
 
-	// 방별 점수 순위 표 갱신, 화면 변경은 EDT에서 (외부 도움: invokeLater, 람다, DefaultTableModel)
+	// 방별 점수 순위 표 갱신, 화면 변경은 EDT에서 (외부 도움: invokeLater, DefaultTableModel)
 	public void showRanking(List<Object[]> rows) {
 		SwingUtilities.invokeLater(() -> {
 			rankingModel.setRowCount(0); // 기존 줄 모두 지우기
@@ -149,7 +149,7 @@ public class ServerFrame extends JFrame {
 		});
 	}
 
-	// 접속자 표와 접속자 수 갱신, 화면 변경은 EDT에서 (외부 도움: invokeLater, 람다, DefaultTableModel)
+	// 접속자 표와 접속자 수 갱신, 화면 변경은 EDT에서 (외부 도움: invokeLater, DefaultTableModel)
 	public void showPlayers(List<Object[]> rows) {
 		SwingUtilities.invokeLater(() -> {
 			tableModel.setRowCount(0); // 기존 줄 모두 지우기

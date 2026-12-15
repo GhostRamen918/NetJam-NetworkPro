@@ -210,7 +210,7 @@ public class Room {
 		}
 		server.log("게임 로드: 방 " + roomId + " " + instByUser);
 		
-		// 10초 안에 전원 LOAD_DONE이 안 오면 취소 (외부 도움: 람다)
+		// 10초 안에 전원 LOAD_DONE이 안 오면 취소
 		// 스레드를 하나 만들어 10초 동안 sleep 했다가 확인한다
 		loadTimer = new Thread(() -> {
 			try {
@@ -369,7 +369,7 @@ public class Room {
 			finishGame();
 			return;
 		}
-		if (endTimer == null) { // 첫 SONG_END일 때만 5초 타이머 시작 (외부 도움: 람다)
+		if (endTimer == null) { // 첫 SONG_END일 때만 5초 타이머 시작
 			endTimer = new Thread(() -> {
 				try {
 					Thread.sleep(SONG_END_WAIT_MS);
