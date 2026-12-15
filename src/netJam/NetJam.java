@@ -22,7 +22,6 @@ import javax.swing.Timer;
 import netJam.NoteCharts.Instrument;
 import protocol.GameLoadMsg;
 import protocol.GameResultMsg;
-import protocol.SongId;
 
 public class NetJam extends JFrame {
 
