@@ -1,9 +1,14 @@
 package server;
 
 import java.io.IOException;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +45,7 @@ public class GameServer {
 
 		running = true;
 		log("서버 시작 (제어 " + CONTROL_PORT + ", 인게임 " + GAME_PORT + ")");
+		log("서버 IP: " + getLocalIp() + " (클라이언트 서버 주소 칸·server.txt에 이 값을 넣기)");
 
 		// 제어 소켓 접속 받기
 		new Thread(() -> {
@@ -150,6 +156,25 @@ public class GameServer {
 	}
 
 	// ===== 화면 / 로그 =====
+	// 이 PC의 IP (같은 와이파이·실습실 안에서 접속할 때 쓰는 주소)
+	// 켜져 있는 네트워크 중 루프백(127.0.0.1)이 아닌 IPv4를 찾고, 192.168·10.·172.16~31 같은 내부 주소를 먼저 고른다
+	public static String getLocalIp() {
+		String fallback = null;
+		try {
+			for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+				if (!ni.isUp() || ni.isLoopback() || ni.isVirtual()) continue;
+				for (InetAddress addr : Collections.list(ni.getInetAddresses())) {
+					if (!(addr instanceof Inet4Address) || addr.isLoopbackAddress()) continue;
+					if (addr.isSiteLocalAddress()) return addr.getHostAddress();
+					if (fallback == null) fallback = addr.getHostAddress();
+				}
+			}
+		} catch (SocketException e) {
+			// 네트워크 정보를 못 읽으면 아래 기본값
+		}
+		return fallback != null ? fallback : "127.0.0.1";
+	}
+
 	public void log(String text) {
 		if (frame != null) frame.addLog(text);
 		else System.out.println(text);

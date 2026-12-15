@@ -70,7 +70,7 @@ public class ServerFrame extends JFrame {
 		contentPane.add(stopButton);
 
 		statusLabel = new JLabel("중지됨 (포트 " + GameServer.CONTROL_PORT + " / " + GameServer.GAME_PORT + ")");
-		statusLabel.setBounds(260, 15, 300, 28);
+		statusLabel.setBounds(260, 15, 350, 28);
 		contentPane.add(statusLabel);
 
 		countLabel = new JLabel("접속자 0 / " + GameServer.MAX_PLAYERS);
@@ -104,7 +104,7 @@ public class ServerFrame extends JFrame {
 		}
 		startButton.setEnabled(false);
 		stopButton.setEnabled(true);
-		statusLabel.setText("실행 중 (포트 " + GameServer.CONTROL_PORT + " / " + GameServer.GAME_PORT + ")");
+		statusLabel.setText("실행 중  IP " + GameServer.getLocalIp() + " (포트 " + GameServer.CONTROL_PORT + " / " + GameServer.GAME_PORT + ")");
 	}
 
 	private void stopServer() {
